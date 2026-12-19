@@ -198,6 +198,8 @@ pub fn t(idioma: Idioma, clave: &str) -> &'static str {
         "bandeja_no_disponible" => ("Bandeja: Sin lectura (instala yad para el icono).", "Tray: No reading (install yad for the icon).", "托盘：无数据（安装 yad 显示图标）。"),
         "atajos" => ("Atajos: M menú · H hablar · G juegos · C conexiones · A ajustes · W clima · E emociones · Esc cerrar", "Shortcuts: M menu · H talk · G games · C connections · A settings · W weather · E emotions · Esc close", "快捷键：M 菜单 · H 说话 · G 游戏 · C 连接 · A 设置 · W 天气 · E 情绪 · Esc 关闭"),
         "radial_ayuda" => ("Clic derecho: menú radial. Se cierra solo.", "Right-click: radial menu. It closes by itself.", "右键：径向菜单，会自动关闭。"),
+        "botones_chibi" => ("Botones chibi (redonditos, pastel, con carita y rebote)", "Chibi buttons (round, pastel, cute faces, bouncy)", "Q版按钮（圆润、粉彩、带小脸、会弹跳）"),
+        "botones_chibi_ayuda" => ("Desactívalo para volver a los botones normales.", "Turn it off to go back to normal buttons.", "关闭后恢复普通按钮。"),
         _ => return clave_static(clave),
     };
     match idioma {

@@ -177,6 +177,7 @@ mod gui {
     use mascota_ia::mascotas::{self, arte, Expresion, Mascota};
     use mascota_ia::conexiones::{self, Conexion};
     use mascota_ia::modelo::{self, Estado};
+    use mascota_ia::chibi::{self, CaraChibi};
     use mascota_ia::menus::{self, Accion};
     use mascota_ia::ventana;
     use serde::{Deserialize, Serialize};
@@ -235,6 +236,8 @@ mod gui {
         menu_bandeja: bool,
         #[serde(default = "tema_defecto")]
         tema: String,
+        #[serde(default = "verdadero")]
+        botones_chibi: bool,
     }
     fn tema_defecto() -> String { "tema_oscuro".into() }
     fn verdadero() -> bool { true }
@@ -243,7 +246,7 @@ mod gui {
     }
     impl Default for Ajustes {
         fn default() -> Self {
-            Self { mascota: "sirvienta-azul".into(), idioma: Idioma::del_sistema().clave().into(), panel_abierto: false, click_through: false, tamano: tamano_defecto(), simbolos: true, frases: true, sonidos: false, vida: true, paseo: true, rendimiento: false, varias_mascotas: false, temporada: true, mejor_tetris: 0, victorias_pong: 0, clima_activo: false, ciudad: String::new(), latitud: String::new(), longitud: String::new(), cumpleanos: String::new(), cuenta_atras: String::new(), menus_avanzados: true, menu_radial: true, acciones_burbuja: true, menu_bandeja: false, tema: tema_defecto() }
+            Self { mascota: "sirvienta-azul".into(), idioma: Idioma::del_sistema().clave().into(), panel_abierto: false, click_through: false, tamano: tamano_defecto(), simbolos: true, frases: true, sonidos: false, vida: true, paseo: true, rendimiento: false, varias_mascotas: false, temporada: true, mejor_tetris: 0, victorias_pong: 0, clima_activo: false, ciudad: String::new(), latitud: String::new(), longitud: String::new(), cumpleanos: String::new(), cuenta_atras: String::new(), menus_avanzados: true, menu_radial: true, acciones_burbuja: true, menu_bandeja: false, tema: tema_defecto(), botones_chibi: true }
         }
     }
     fn ruta_ajustes() -> PathBuf {
@@ -255,6 +258,173 @@ mod gui {
                 PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into())).join(".config")
             });
         base.join("mascota-ia/ajustes.json")
+    }
+
+
+    fn color_chibi(c: [u8; 3]) -> Color32 { Color32::from_rgb(c[0], c[1], c[2]) }
+
+    /// Carita kawaii dibujada en código: orejitas, ojos, colorete,
+    /// boquita y brillo. Icono chibi propio, sin imágenes externas.
+    fn dibujar_cara_chibi(pintor: &egui::Painter, centro: egui::Pos2, r: f32,
+                          estilo: chibi::EstiloChibi, encima: bool) {
+        let borde = color_chibi(estilo.borde);
+        // Orejitas de gatita.
+        for lado in [-1.0_f32, 1.0] {
+            let base = centro + egui::vec2(lado * r * 0.62, -r * 0.72);
+            pintor.add(egui::Shape::convex_polygon(
+                vec![
+                    base + egui::vec2(-r * 0.34, r * 0.30),
+                    base + egui::vec2(lado * r * 0.10, -r * 0.42),
+                    base + egui::vec2(r * 0.38, r * 0.26),
+                ],
+                borde,
+                Stroke::new(1.2_f32, Color32::WHITE),
+            ));
+            pintor.circle_filled(base + egui::vec2(0.0, -r * 0.02), r * 0.16,
+                color_chibi(estilo.mejilla));
+        }
+        // Cara blanca redondita con borde pastel fuerte.
+        pintor.circle_filled(centro, r, Color32::WHITE);
+        pintor.circle_stroke(centro, r, Stroke::new(2.0_f32, borde));
+        // Brillo arriba a la izquierda.
+        pintor.circle_filled(centro + egui::vec2(-r * 0.42, -r * 0.48), r * 0.20,
+            Color32::from_rgba_unmultiplied(255, 255, 255, chibi::brillo(encima, false)));
+        // Colorete.
+        for lado in [-1.0_f32, 1.0] {
+            pintor.circle_filled(centro + egui::vec2(lado * r * 0.58, r * 0.28), r * 0.20,
+                Color32::from_rgba_unmultiplied(estilo.mejilla[0], estilo.mejilla[1], estilo.mejilla[2], 190));
+        }
+        let ojo = color_chibi(estilo.texto);
+        let dy = -r * 0.08;
+        match estilo.cara {
+            CaraChibi::Enamorada => {
+                for lado in [-1.0_f32, 1.0] {
+                    pintor.text(centro + egui::vec2(lado * r * 0.36, dy),
+                        egui::Align2::CENTER_CENTER, "♥",
+                        egui::FontId::proportional(r * 0.72), borde);
+                }
+            }
+            CaraChibi::Dormida => {
+                for lado in [-1.0_f32, 1.0] {
+                    let c = centro + egui::vec2(lado * r * 0.36, dy);
+                    pintor.line_segment([c + egui::vec2(-r * 0.18, 0.0), c + egui::vec2(r * 0.18, 0.0)],
+                        Stroke::new(2.0_f32, ojo));
+                }
+            }
+            CaraChibi::Guino => {
+                pintor.circle_filled(centro + egui::vec2(-r * 0.36, dy), r * 0.13, ojo);
+                let c = centro + egui::vec2(r * 0.36, dy);
+                pintor.line_segment([c + egui::vec2(-r * 0.18, 0.0), c + egui::vec2(r * 0.18, 0.0)],
+                    Stroke::new(2.0_f32, ojo));
+            }
+            _ => {
+                for lado in [-1.0_f32, 1.0] {
+                    let c = centro + egui::vec2(lado * r * 0.36, dy);
+                    pintor.circle_filled(c, r * 0.15, ojo);
+                    pintor.circle_filled(c + egui::vec2(r * 0.05, -r * 0.05), r * 0.05, Color32::WHITE);
+                }
+            }
+        }
+        // Boquita: sonrisa o «o» de sorpresa.
+        if estilo.cara == CaraChibi::Sorprendida {
+            pintor.circle_stroke(centro + egui::vec2(0.0, r * 0.38), r * 0.14,
+                Stroke::new(1.8_f32, ojo));
+        } else {
+            let puntos: Vec<egui::Pos2> = (0..=8).map(|i| {
+                let a = std::f32::consts::PI * (0.15 + 0.7 * i as f32 / 8.0);
+                centro + egui::vec2(a.cos() * r * 0.30, r * 0.18 + a.sin() * r * 0.24)
+            }).collect();
+            pintor.add(egui::Shape::line(puntos, Stroke::new(1.8_f32, ojo)));
+        }
+    }
+
+    /// Botón pastilla chibi: pastel, redondito, carita, brillo y
+    /// rebote suave al pasar/tocar. Si `chibi_activo` es false,
+    /// botón normal de siempre.
+    fn boton_chibi(ui: &mut egui::Ui, texto: &str, clave: &str, activo: bool,
+                   chibi_activo: bool, tiempo: f64) -> egui::Response {
+        if !chibi_activo {
+            return if activo {
+                ui.selectable_label(true, texto)
+            } else {
+                ui.button(texto)
+            };
+        }
+        let estilo = chibi::estilo_para(clave);
+        let fuente = egui::FontId::proportional(13.5);
+        let ancho_texto = ui.painter()
+            .layout_no_wrap(texto.to_owned(), fuente.clone(), color_chibi(estilo.texto))
+            .size().x;
+        let ancho = (ancho_texto + 62.0).min(ui.available_width().max(72.0));
+        let (rect, resp) = ui.allocate_exact_size(
+            egui::vec2(ancho, 38.0), egui::Sense::click());
+        let encima = resp.hovered();
+        let pulsado = resp.is_pointer_button_down_on();
+        if encima {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            ui.ctx().request_repaint();
+        }
+        let escala = chibi::rebote(tiempo, encima, pulsado);
+        let centro = rect.center() + egui::vec2(0.0, chibi::salto(tiempo, encima, pulsado));
+        let dibujo = egui::Rect::from_center_size(
+            centro, egui::vec2(rect.width() * escala, rect.height() * escala));
+        let pintor = ui.painter();
+        let radio = chibi::radio(dibujo.height());
+        // Sombra suave de gomita.
+        pintor.rect_filled(dibujo.translate(egui::vec2(0.0, 3.0)),
+            Rounding::same(radio), Color32::from_rgba_unmultiplied(30, 20, 50, 70));
+        let fondo = if encima || activo {
+            chibi::aclarar(estilo.pastel, 0.28)
+        } else {
+            estilo.pastel
+        };
+        pintor.rect_filled(dibujo, Rounding::same(radio), color_chibi(fondo));
+        pintor.rect_stroke(dibujo, Rounding::same(radio),
+            Stroke::new(if activo { 3.0_f32 } else { 2.0_f32 }, color_chibi(estilo.borde)));
+        pintor.rect_stroke(dibujo.shrink(2.5), Rounding::same((radio - 2.5).max(6.0)),
+            Stroke::new(1.4_f32, Color32::WHITE));
+        // Brillo superior.
+        let brillo = egui::Rect::from_min_size(
+            dibujo.min + egui::vec2(14.0, 4.0),
+            egui::vec2((dibujo.width() * 0.42).max(18.0), 7.0));
+        pintor.rect_filled(brillo, Rounding::same(4.0),
+            Color32::from_rgba_unmultiplied(255, 255, 255, chibi::brillo(encima, pulsado)));
+        // Carita a la izquierda y texto.
+        dibujar_cara_chibi(pintor,
+            egui::pos2(dibujo.left() + 20.0, dibujo.center().y), 13.0, estilo, encima);
+        pintor.text(egui::pos2(dibujo.left() + 40.0, dibujo.center().y),
+            egui::Align2::LEFT_CENTER, texto, fuente, color_chibi(estilo.texto));
+        if activo {
+            pintor.text(egui::pos2(dibujo.right() - 12.0, dibujo.center().y),
+                egui::Align2::CENTER_CENTER, "♥",
+                egui::FontId::proportional(13.0), color_chibi(estilo.borde));
+        }
+        resp
+    }
+
+    /// Botón redondo chibi para ✕ / ▢ de la burbuja y el panel.
+    fn boton_redondo_chibi(ui: &mut egui::Ui, simbolo: &str, clave: &str,
+                           chibi_activo: bool, tiempo: f64) -> egui::Response {
+        if !chibi_activo {
+            return ui.button(simbolo);
+        }
+        let estilo = chibi::estilo_para(clave);
+        let (rect, resp) = ui.allocate_exact_size(egui::vec2(36.0, 36.0), egui::Sense::click());
+        let encima = resp.hovered();
+        let pulsado = resp.is_pointer_button_down_on();
+        if encima {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            ui.ctx().request_repaint();
+        }
+        let r = 16.0 * chibi::rebote(tiempo, encima, pulsado);
+        let centro = rect.center() + egui::vec2(0.0, chibi::salto(tiempo, encima, pulsado));
+        let pintor = ui.painter();
+        pintor.circle_filled(centro + egui::vec2(0.0, 2.5), r,
+            Color32::from_rgba_unmultiplied(30, 20, 50, 70));
+        dibujar_cara_chibi(pintor, centro, r, estilo, encima);
+        pintor.text(centro + egui::vec2(0.0, r * 0.62), egui::Align2::CENTER_CENTER,
+            simbolo, egui::FontId::proportional(11.0), color_chibi(estilo.borde));
+        resp
     }
 
     pub struct App {
@@ -721,10 +891,31 @@ mod gui {
                 .frame(egui::Frame::none())
                 .show(ctx, |ui| {
                     ui.visuals_mut().override_text_color = Some(texto);
+                    if self.ajustes.botones_chibi {
+                        // Resto de botones del panel/ajustes también
+                        // redonditos y pastel, coherentes con los chibi.
+                        let v = ui.visuals_mut();
+                        for w in [&mut v.widgets.inactive, &mut v.widgets.hovered,
+                                  &mut v.widgets.active, &mut v.widgets.open] {
+                            w.rounding = Rounding::same(16.0);
+                            w.expansion = 1.0;
+                        }
+                        v.widgets.inactive.weak_bg_fill = Color32::from_rgb(255, 214, 232);
+                        v.widgets.inactive.bg_fill = Color32::from_rgb(255, 214, 232);
+                        v.widgets.inactive.fg_stroke = Stroke::new(1.4_f32, Color32::from_rgb(58, 42, 74));
+                        v.widgets.inactive.bg_stroke = Stroke::new(1.6_f32, Color32::from_rgb(244, 114, 182));
+                        v.widgets.hovered.weak_bg_fill = Color32::from_rgb(255, 232, 244);
+                        v.widgets.hovered.bg_fill = Color32::from_rgb(255, 232, 244);
+                        v.widgets.hovered.fg_stroke = Stroke::new(1.4_f32, Color32::from_rgb(58, 42, 74));
+                        v.widgets.hovered.bg_stroke = Stroke::new(2.2_f32, Color32::from_rgb(236, 72, 153));
+                        v.widgets.active.weak_bg_fill = Color32::from_rgb(255, 205, 220);
+                        v.widgets.active.bg_fill = Color32::from_rgb(255, 205, 220);
+                        v.widgets.active.fg_stroke = Stroke::new(1.4_f32, Color32::from_rgb(58, 42, 74));
+                    }
                     // Burbuja de estado.
                     egui::Frame::none()
                         .fill(fondo)
-                        .rounding(Rounding::same(16.0))
+                        .rounding(Rounding::same(if self.ajustes.botones_chibi { 26.0 } else { 16.0 }))
                         .stroke(Stroke::new(1.0_f32, color_estado(self.estado.estado)))
                         .inner_margin(egui::Margin::same(12.0))
                         .show(ui, |ui| {
@@ -770,10 +961,10 @@ mod gui {
                                     .size(15.0),
                                 );
                                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                    if ui.button("✕").on_hover_text(t(idioma, "cerrar")).clicked() {
+                                    if boton_redondo_chibi(ui, "✕", "cerrar", self.ajustes.botones_chibi, tiempo).on_hover_text(t(idioma, "cerrar")).clicked() {
                                         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                                     }
-                                    if ui.button("▢").on_hover_text(t(idioma, "panel")).clicked() {
+                                    if boton_redondo_chibi(ui, "▢", "panel", self.ajustes.botones_chibi, tiempo).on_hover_text(t(idioma, "panel")).clicked() {
                                         self.ajustes.panel_abierto = !self.ajustes.panel_abierto;
                                         self.guardar_ajustes();
                                     }
@@ -792,7 +983,7 @@ mod gui {
                                 ui.horizontal_wrapped(|ui| {
                                     for entrada in menus::BURBUJA {
                                         let etiqueta = format!("{} {}", entrada.icono, t(idioma, entrada.accion.clave()));
-                                        if ui.small_button(etiqueta)
+                                        if boton_chibi(ui, &etiqueta, entrada.accion.clave(), false, self.ajustes.botones_chibi, tiempo)
                                             .on_hover_text(entrada.atajo)
                                             .clicked()
                                         {
@@ -819,7 +1010,7 @@ mod gui {
                                         .color(Color32::from_rgb(250, 204, 21))
                                         .strong(),
                                 );
-                                if ui.button(t(idioma, "entendido")).clicked() {
+                                if boton_chibi(ui, t(idioma, "entendido"), "emociones", false, self.ajustes.botones_chibi, tiempo).clicked() {
                                     self.aviso_recordatorio = None;
                                     self.estado.limpiar_avisados();
                                     let _ = self.estado.guardar();
@@ -1040,27 +1231,90 @@ mod gui {
                         let centro = rect.center();
                         let radio = 122.0 * progreso;
                         let pintor = ui.painter().clone();
-                        pintor.circle_filled(centro, 46.0 * progreso,
-                            Color32::from_rgba_unmultiplied(tema.fondo[0], tema.fondo[1], tema.fondo[2], 220));
-                        pintor.circle_stroke(centro, 46.0 * progreso, Stroke::new(2.0_f32, acento));
-                        pintor.text(centro + egui::vec2(0.0, -12.0), egui::Align2::CENTER_CENTER,
-                            emocion.simbolo(), egui::FontId::proportional(26.0), acento);
-                        pintor.text(centro + egui::vec2(0.0, 16.0), egui::Align2::CENTER_CENTER,
-                            t(idioma, "menu_principal"), egui::FontId::proportional(11.0), texto);
+                        let chibi_activo = self.ajustes.botones_chibi;
+                        if chibi_activo {
+                            // Centro chibi: carita rosa con orejitas.
+                            let estilo_centro = chibi::estilo_para("emociones");
+                            pintor.circle_filled(centro + egui::vec2(0.0, 3.0), 46.0 * progreso,
+                                Color32::from_rgba_unmultiplied(30, 20, 50, 80));
+                            dibujar_cara_chibi(&pintor, centro, 44.0 * progreso, estilo_centro, false);
+                            pintor.text(centro + egui::vec2(0.0, 30.0 * progreso), egui::Align2::CENTER_CENTER,
+                                t(idioma, "menu_principal"), egui::FontId::proportional(11.0),
+                                color_chibi(estilo_centro.texto));
+                        } else {
+                            pintor.circle_filled(centro, 46.0 * progreso,
+                                Color32::from_rgba_unmultiplied(tema.fondo[0], tema.fondo[1], tema.fondo[2], 220));
+                            pintor.circle_stroke(centro, 46.0 * progreso, Stroke::new(2.0_f32, acento));
+                            pintor.text(centro + egui::vec2(0.0, -12.0), egui::Align2::CENTER_CENTER,
+                                emocion.simbolo(), egui::FontId::proportional(26.0), acento);
+                            pintor.text(centro + egui::vec2(0.0, 16.0), egui::Align2::CENTER_CENTER,
+                                t(idioma, "menu_principal"), egui::FontId::proportional(11.0), texto);
+                        }
                         for (i, entrada) in menus::RADIAL.iter().enumerate() {
                             let [x, y] = menus::posicion_radial(i, menus::RADIAL.len(), [centro.x, centro.y], radio);
-                            let boton = egui::Rect::from_center_size(egui::pos2(x, y), egui::vec2(64.0, 64.0));
+                            let boton = egui::Rect::from_center_size(egui::pos2(x, y), egui::vec2(72.0, 72.0));
                             let resp = ui.interact(boton, ui.id().with(("radial", i)), egui::Sense::click());
-                            let r_boton = if resp.hovered() { 34.0 } else { 29.0 } * progreso.max(0.2);
-                            pintor.circle_filled(boton.center(), r_boton, tarjeta);
-                            pintor.circle_stroke(boton.center(), r_boton,
-                                Stroke::new(if resp.hovered() { 2.5_f32 } else { 1.2_f32 }, acento));
-                            pintor.text(boton.center() + egui::vec2(0.0, -11.0), egui::Align2::CENTER_CENTER,
-                                entrada.icono, egui::FontId::proportional(19.0), texto);
-                            pintor.text(boton.center() + egui::vec2(0.0, 10.0), egui::Align2::CENTER_CENTER,
-                                t(idioma, entrada.accion.clave()), egui::FontId::proportional(10.0), texto);
-                            pintor.text(boton.center() + egui::vec2(0.0, 23.0), egui::Align2::CENTER_CENTER,
-                                entrada.atajo, egui::FontId::proportional(9.0), tenue);
+                            if chibi_activo {
+                                // Botón chibi: pastel, orejitas, carita,
+                                // brillo y rebote suave desfasado por botón.
+                                let estilo = chibi::estilo_para(entrada.accion.clave());
+                                let encima = resp.hovered();
+                                let pulsado = resp.is_pointer_button_down_on();
+                                if encima {
+                                    ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                                    ui.ctx().request_repaint();
+                                }
+                                let fase = tiempo + i as f64 * 0.14;
+                                let r_boton = 33.0 * progreso.max(0.2)
+                                    * chibi::rebote(fase, encima, pulsado);
+                                let c = boton.center()
+                                    + egui::vec2(0.0, chibi::salto(fase, encima, pulsado));
+                                pintor.circle_filled(c + egui::vec2(0.0, 3.0), r_boton,
+                                    Color32::from_rgba_unmultiplied(30, 20, 50, 80));
+                                let fondo_boton = if encima {
+                                    chibi::aclarar(estilo.pastel, 0.30)
+                                } else {
+                                    estilo.pastel
+                                };
+                                pintor.circle_filled(c, r_boton, color_chibi(fondo_boton));
+                                pintor.circle_stroke(c, r_boton,
+                                    Stroke::new(if encima { 3.2_f32 } else { 2.2_f32 },
+                                        color_chibi(estilo.borde)));
+                                pintor.circle_stroke(c, r_boton - 3.0,
+                                    Stroke::new(1.4_f32, Color32::WHITE));
+                                dibujar_cara_chibi(&pintor,
+                                    c + egui::vec2(0.0, -r_boton * 0.34),
+                                    r_boton * 0.42, estilo, encima);
+                                pintor.text(c + egui::vec2(r_boton * 0.52, -r_boton * 0.62),
+                                    egui::Align2::CENTER_CENTER, entrada.icono,
+                                    egui::FontId::proportional(15.0), color_chibi(estilo.texto));
+                                pintor.text(c + egui::vec2(0.0, r_boton * 0.34),
+                                    egui::Align2::CENTER_CENTER,
+                                    t(idioma, entrada.accion.clave()),
+                                    egui::FontId::proportional(
+                                        if t(idioma, entrada.accion.clave()).chars().count() > 8 { 9.0 } else { 11.0 }),
+                                    color_chibi(estilo.texto));
+                                // Atajo en pastillita blanca.
+                                let pastilla = egui::Rect::from_center_size(
+                                    c + egui::vec2(0.0, r_boton * 0.72), egui::vec2(18.0, 14.0));
+                                pintor.rect_filled(pastilla, Rounding::same(7.0), Color32::WHITE);
+                                pintor.rect_stroke(pastilla, Rounding::same(7.0),
+                                    Stroke::new(1.2_f32, color_chibi(estilo.borde)));
+                                pintor.text(pastilla.center(), egui::Align2::CENTER_CENTER,
+                                    entrada.atajo, egui::FontId::proportional(9.5),
+                                    color_chibi(estilo.texto));
+                            } else {
+                                let r_boton = if resp.hovered() { 34.0 } else { 29.0 } * progreso.max(0.2);
+                                pintor.circle_filled(boton.center(), r_boton, tarjeta);
+                                pintor.circle_stroke(boton.center(), r_boton,
+                                    Stroke::new(if resp.hovered() { 2.5_f32 } else { 1.2_f32 }, acento));
+                                pintor.text(boton.center() + egui::vec2(0.0, -11.0), egui::Align2::CENTER_CENTER,
+                                    entrada.icono, egui::FontId::proportional(19.0), texto);
+                                pintor.text(boton.center() + egui::vec2(0.0, 10.0), egui::Align2::CENTER_CENTER,
+                                    t(idioma, entrada.accion.clave()), egui::FontId::proportional(10.0), texto);
+                                pintor.text(boton.center() + egui::vec2(0.0, 23.0), egui::Align2::CENTER_CENTER,
+                                    entrada.atajo, egui::FontId::proportional(9.0), tenue);
+                            }
                             if resp.clicked() {
                                 self.radial_desde = std::time::Instant::now();
                                 match entrada.accion {
@@ -1091,7 +1345,7 @@ mod gui {
                                                 Idioma::En => m.nombre_en,
                                                 Idioma::Zh => m.nombre_zh,
                                             };
-                                            if ui.small_button(nombre).clicked() {
+                                            if boton_chibi(ui, nombre, "mascotas", self.ajustes.mascota == m.clave, self.ajustes.botones_chibi, tiempo).clicked() {
                                                 self.ajustes.mascota = m.clave.to_string();
                                                 self.guardar_ajustes();
                                                 self.radial_abierto = false;
@@ -1101,7 +1355,7 @@ mod gui {
                                     }
                                     Accion::Emociones => {
                                         for e in emociones::EMOCIONES {
-                                            if ui.small_button(format!("{} {}", e.simbolo(), e.nombre(idioma))).clicked() {
+                                            if boton_chibi(ui, &format!("{} {}", e.simbolo(), e.nombre(idioma)), "emociones", false, self.ajustes.botones_chibi, tiempo).clicked() {
                                                 self.emocion_manual = Some(*e);
                                                 self.emocion_hasta = None;
                                                 self.expresion_manual = Some(e.expresion());
@@ -1118,11 +1372,11 @@ mod gui {
                                             } else {
                                                 format!("{} {} ({})", entrada.icono, t(idioma, entrada.accion.clave()), entrada.atajo)
                                             };
-                                            if ui.small_button(etiqueta).clicked() {
+                                            if boton_chibi(ui, &etiqueta, entrada.accion.clave(), false, self.ajustes.botones_chibi, tiempo).clicked() {
                                                 self.ejecutar_accion(entrada.accion, ctx);
                                             }
                                         }
-                                        if ui.small_button(format!("▢ {}", t(idioma, "abrir_panel"))).clicked() {
+                                        if boton_chibi(ui, &format!("▢ {}", t(idioma, "abrir_panel")), "panel", false, self.ajustes.botones_chibi, tiempo).clicked() {
                                             self.ejecutar_accion(otra, ctx);
                                         }
                                     }
@@ -1141,14 +1395,14 @@ mod gui {
                     egui::ScrollArea::vertical().show(ui, |ui| {
                         egui::Frame::none()
                             .fill(fondo)
-                            .rounding(Rounding::same(16.0))
+                            .rounding(Rounding::same(if self.ajustes.botones_chibi { 26.0 } else { 16.0 }))
                             .inner_margin(egui::Margin::same(12.0))
                             .show(ui, |ui| {
                                 // Menú principal por secciones con buscador.
                                 ui.horizontal(|ui| {
                                     ui.label(RichText::new(format!("⌂ {}", t(idioma, "menu_principal"))).strong().color(acento).size(16.0));
                                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                        if ui.small_button("✕").clicked() {
+                                        if boton_redondo_chibi(ui, "✕", "cerrar", self.ajustes.botones_chibi, tiempo).clicked() {
                                             self.ajustes.panel_abierto = false;
                                             self.guardar_ajustes();
                                         }
@@ -1168,7 +1422,7 @@ mod gui {
                                         } else {
                                             format!("{} {} · {} ({})", entrada.icono, t(idioma, entrada.accion.clave()), t(idioma, entrada.seccion), entrada.atajo)
                                         };
-                                        if ui.button(etiqueta).clicked() {
+                                        if boton_chibi(ui, &etiqueta, entrada.accion.clave(), false, self.ajustes.botones_chibi, tiempo).clicked() {
                                             self.busqueda.clear();
                                             self.ejecutar_accion(entrada.accion, ctx);
                                         }
@@ -1178,7 +1432,7 @@ mod gui {
                                 ui.horizontal_wrapped(|ui| {
                                     for (clave, icono) in menus::SECCIONES {
                                         let etiqueta = format!("{icono} {}", t(idioma, clave));
-                                        if ui.selectable_label(self.seccion == *clave, etiqueta).clicked() {
+                                        if boton_chibi(ui, &etiqueta, clave, self.seccion == *clave, self.ajustes.botones_chibi, tiempo).clicked() {
                                             self.seccion = clave;
                                         }
                                     }
@@ -1189,7 +1443,7 @@ mod gui {
                                     ui.horizontal_wrapped(|ui| {
                                         for entrada in menus::CATALOGO.iter().take(12) {
                                             let etiqueta = format!("{} {}", entrada.icono, t(idioma, entrada.accion.clave()));
-                                            if ui.button(etiqueta).on_hover_text(entrada.atajo).clicked() {
+                                            if boton_chibi(ui, &etiqueta, entrada.accion.clave(), false, self.ajustes.botones_chibi, tiempo).on_hover_text(entrada.atajo).clicked() {
                                                 self.ejecutar_accion(entrada.accion, ctx);
                                             }
                                         }
@@ -1697,6 +1951,7 @@ mod gui {
                                     cambio |= ui.checkbox(&mut self.ajustes.menus_avanzados, t(idioma, "menus_avanzados")).changed();
                                     cambio |= ui.checkbox(&mut self.ajustes.menu_radial, t(idioma, "menu_radial")).changed();
                                     cambio |= ui.checkbox(&mut self.ajustes.acciones_burbuja, t(idioma, "acciones_burbuja")).changed();
+                                    cambio |= ui.checkbox(&mut self.ajustes.botones_chibi, t(idioma, "botones_chibi")).changed();
                                     if ui.checkbox(&mut self.ajustes.menu_bandeja, t(idioma, "menu_bandeja")).changed() {
                                         self.bandeja_lanzada = false;
                                         cambio = true;
@@ -1707,10 +1962,11 @@ mod gui {
                                     ui.label(RichText::new(aviso).color(tenue).size(11.0));
                                 }
                                 ui.label(RichText::new(t(idioma, "radial_ayuda")).color(tenue).size(11.0));
+                                ui.label(RichText::new(t(idioma, "botones_chibi_ayuda")).color(tenue).size(11.0));
                                 ui.horizontal_wrapped(|ui| {
                                     ui.label(RichText::new(t(idioma, "tema")).strong());
                                     for tema_opcion in menus::TEMAS {
-                                        if ui.selectable_label(self.ajustes.tema == tema_opcion.clave, t(idioma, tema_opcion.clave)).clicked() {
+                                        if boton_chibi(ui, t(idioma, tema_opcion.clave), tema_opcion.clave, self.ajustes.tema == tema_opcion.clave, self.ajustes.botones_chibi, tiempo).clicked() {
                                             self.ajustes.tema = tema_opcion.clave.to_string();
                                             self.guardar_ajustes();
                                         }
@@ -1720,7 +1976,7 @@ mod gui {
                                 ui.horizontal(|ui| {
                                     ui.label(RichText::new(t(idioma, "idioma")).strong());
                                     for (clave, nombre) in [("es", "Español"), ("en", "English"), ("zh-CN", "中文")] {
-                                        if ui.selectable_label(self.ajustes.idioma == clave, nombre).clicked() {
+                                        if boton_chibi(ui, nombre, "panel", self.ajustes.idioma == clave, self.ajustes.botones_chibi, tiempo).clicked() {
                                             self.ajustes.idioma = clave.to_string();
                                             self.guardar_ajustes();
                                         }

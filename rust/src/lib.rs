@@ -1,4 +1,5 @@
 pub mod actualizacion;
+pub mod chibi;
 pub mod clima;
 pub mod conexiones;
 pub mod emociones;
