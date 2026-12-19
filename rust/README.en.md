@@ -43,7 +43,7 @@ art was copied from it (it has no project licence).
   120 ms), walking along the bottom edge and sitting in corners,
   optional several pets, seasonal outfit, local clock, 25-minute
   pomodoro and keyboard shortcuts. All can be turned off.
-- **Live local weather and time**: location typed by you (never
+- **Live local weather and time (0.10.0)**: the first time you turn it on, the pet asks in its bubble “Enter your city or postal code”; type the city or postal code, pick your city from the list to confirm (free Open-Meteo geocoding, no key), saved only on your PC, editable and deletable, never tracked. Location typed by you (never
   tracked), free Open-Meteo source with no key, can be turned off.
   Rain brings an umbrella ☂ and drops, sun sunglasses 🕶, snow a
   scarf 🧣 and flakes, night a moon 🌙, morning yawns, heat a fan,

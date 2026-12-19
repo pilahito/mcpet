@@ -93,8 +93,11 @@ aprovechadas, está en [docs/CATALOGO-MASCOTAS.md](docs/CATALOGO-MASCOTAS.md).
   reloj local, pomodoro de 25 min y atajos de teclado. Todo
   desactivable. Binario release medido: 24 MB con los 110 PNG
   incrustados; texturas decodificadas una vez y cacheadas.
-- **Clima y hora local vivos**: ubicación escrita por ti (nunca
-  rastreada), fuente gratuita Open-Meteo sin clave y desactivable. Si
+- **Clima y hora local vivos (0.10.0)**: al activarlo por primera vez
+  la mascota te pide en su burbuja «Coloca tu ciudad o código postal»;
+  escribes la ciudad o el código postal, eliges tu ciudad de la lista
+  para confirmar (geocodificación gratuita de Open-Meteo, sin clave) y
+  se guarda solo en tu PC, editable y borrable, nunca rastreada. Si
   llueve saca paraguas ☂ y caen gotas, sol con gafas 🕶, nieve con
   bufanda 🧣 y copos, noche con luna 🌙, mañana bosteza, calor con
   abanico, viento despeinada; además cumpleaños 🎂, cuenta atrás,

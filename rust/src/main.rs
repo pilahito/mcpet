@@ -171,7 +171,7 @@ mod gui {
     use eframe::egui::{self, Color32, RichText, Rounding, Stroke};
     use mascota_ia::i18n::{t, Idioma};
     use mascota_ia::actualizacion;
-    use mascota_ia::clima::{self, LecturaClima, MomentoDia};
+    use mascota_ia::clima::{self, LecturaClima, MomentoDia, Ubicacion};
     use mascota_ia::emociones::{self, Emocion};
     use mascota_ia::juegos::{Pong, Tetris, TETRIS_ALTO, TETRIS_ANCHO};
     use mascota_ia::mascotas::{self, arte, Expresion, Mascota};
@@ -219,6 +219,14 @@ mod gui {
         #[serde(default)]
         ciudad: String,
         #[serde(default)]
+        region: String,
+        #[serde(default)]
+        pais: String,
+        #[serde(default)]
+        codigo_postal: String,
+        #[serde(default)]
+        zona_horaria: String,
+        #[serde(default)]
         latitud: String,
         #[serde(default)]
         longitud: String,
@@ -246,7 +254,7 @@ mod gui {
     }
     impl Default for Ajustes {
         fn default() -> Self {
-            Self { mascota: "sirvienta-azul".into(), idioma: Idioma::del_sistema().clave().into(), panel_abierto: false, click_through: false, tamano: tamano_defecto(), simbolos: true, frases: true, sonidos: false, vida: true, paseo: true, rendimiento: false, varias_mascotas: false, temporada: true, mejor_tetris: 0, victorias_pong: 0, clima_activo: false, ciudad: String::new(), latitud: String::new(), longitud: String::new(), cumpleanos: String::new(), cuenta_atras: String::new(), menus_avanzados: true, menu_radial: true, acciones_burbuja: true, menu_bandeja: false, tema: tema_defecto(), botones_chibi: true }
+            Self { mascota: "sirvienta-azul".into(), idioma: Idioma::del_sistema().clave().into(), panel_abierto: false, click_through: false, tamano: tamano_defecto(), simbolos: true, frases: true, sonidos: false, vida: true, paseo: true, rendimiento: false, varias_mascotas: false, temporada: true, mejor_tetris: 0, victorias_pong: 0, clima_activo: false, ciudad: String::new(), region: String::new(), pais: String::new(), codigo_postal: String::new(), zona_horaria: String::new(), latitud: String::new(), longitud: String::new(), cumpleanos: String::new(), cuenta_atras: String::new(), menus_avanzados: true, menu_radial: true, acciones_burbuja: true, menu_bandeja: false, tema: tema_defecto(), botones_chibi: true }
         }
     }
     fn ruta_ajustes() -> PathBuf {
@@ -419,6 +427,11 @@ mod gui {
         lectura_clima: LecturaClima,
         canal_clima: Option<std::sync::mpsc::Receiver<Result<LecturaClima, String>>>,
         aviso_clima: Option<String>,
+        /// Ciudad o código postal que el usuario está escribiendo.
+        busqueda_ubicacion: String,
+        resultados_ubicacion: Vec<Ubicacion>,
+        canal_ubicacion: Option<std::sync::mpsc::Receiver<Result<Vec<Ubicacion>, String>>>,
+        editando_ubicacion: bool,
         /// Modo de ventana ya aplicado (panel o suelta) para redimensionar.
         ventana_con_panel: Option<bool>,
         click_through_aplicado: Option<bool>,
@@ -476,6 +489,10 @@ mod gui {
                 lectura_clima: LecturaClima::default(),
                 canal_clima: None,
                 aviso_clima: None,
+                busqueda_ubicacion: String::new(),
+                resultados_ubicacion: Vec::new(),
+                canal_ubicacion: None,
+                editando_ubicacion: false,
                 ventana_con_panel: None,
                 click_through_aplicado: None,
                 paseo_pausa_hasta: None,
@@ -498,6 +515,45 @@ mod gui {
                 let _ = std::fs::create_dir_all(dir);
             }
             let _ = std::fs::write(ruta, serde_json::to_string_pretty(&self.ajustes).unwrap_or_default());
+        }
+        /// ¿Ya hay ciudad confirmada con coordenadas guardadas?
+        fn ubicacion_guardada(&self) -> bool {
+            self.ajustes.latitud.trim().parse::<f64>().is_ok()
+                && self.ajustes.longitud.trim().parse::<f64>().is_ok()
+        }
+        /// Al activar el clima por primera vez la mascota pide la ciudad.
+        fn pedir_ciudad(&mut self) {
+            self.ajustes.clima_activo = true;
+            self.editando_ubicacion = true;
+            self.seccion = "clima";
+            self.ajustes.panel_abierto = true;
+            self.aviso_clima = Some(t(self.idioma(), "coloca_ciudad").to_string());
+            self.guardar_ajustes();
+        }
+        fn consultar_clima_guardado(&mut self) {
+            if let (Ok(lat), Ok(lon)) = (
+                self.ajustes.latitud.trim().parse::<f64>(),
+                self.ajustes.longitud.trim().parse::<f64>(),
+            ) {
+                let (tx, rx) = std::sync::mpsc::channel();
+                self.canal_clima = Some(rx);
+                std::thread::spawn(move || { let _ = tx.send(clima::consultar(lat, lon)); });
+            }
+        }
+        fn confirmar_ubicacion(&mut self, u: Ubicacion) {
+            self.ajustes.ciudad = u.nombre.clone();
+            self.ajustes.region = u.region.clone();
+            self.ajustes.pais = u.pais.clone();
+            self.ajustes.codigo_postal = u.codigo_postal.clone();
+            self.ajustes.zona_horaria = u.zona_horaria.clone();
+            self.ajustes.latitud = format!("{}", u.latitud);
+            self.ajustes.longitud = format!("{}", u.longitud);
+            self.ajustes.clima_activo = true;
+            self.editando_ubicacion = false;
+            self.resultados_ubicacion.clear();
+            self.aviso_clima = Some(format!("{}: {}", t(self.idioma(), "ciudad_guardada"), u.etiqueta()));
+            self.guardar_ajustes();
+            self.consultar_clima_guardado();
         }
         fn recargar_si_cambio(&mut self) {
             let mtime = std::fs::metadata(modelo::ruta_estado()).and_then(|m| m.modified()).ok();
@@ -599,17 +655,14 @@ mod gui {
                 Accion::Tema => { self.ajustes.tema = menus::tema_siguiente(&self.ajustes.tema).clave.to_string(); }
                 Accion::Cerrar => { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
                 Accion::Clima => {
-                    self.seccion = "clima";
-                    self.ajustes.panel_abierto = true;
-                    if self.ajustes.clima_activo {
-                        if let (Ok(lat), Ok(lon)) = (
-                            self.ajustes.latitud.trim().parse::<f64>(),
-                            self.ajustes.longitud.trim().parse::<f64>(),
-                        ) {
-                            let (tx, rx) = std::sync::mpsc::channel();
-                            self.canal_clima = Some(rx);
-                            std::thread::spawn(move || { let _ = tx.send(clima::consultar(lat, lon)); });
-                        }
+                    if self.ubicacion_guardada() {
+                        self.seccion = "clima";
+                        self.ajustes.panel_abierto = true;
+                        self.ajustes.clima_activo = true;
+                        self.consultar_clima_guardado();
+                    } else {
+                        // Primera vez: la mascota pide ciudad o código postal.
+                        self.pedir_ciudad();
                     }
                 }
                 otra => {
@@ -734,6 +787,22 @@ mod gui {
                                 lectura.clima.nombre(self.idioma()),
                                 lectura.temperatura.map(|t| format!("{t:.0} °C")).unwrap_or_else(|| t(self.idioma(), "sin_lectura").into())));
                             self.lectura_clima = lectura;
+                        }
+                        Err(e) => self.aviso_clima = Some(e),
+                    }
+                }
+            }
+            if let Some(canal) = &self.canal_ubicacion {
+                if let Ok(resultado) = canal.try_recv() {
+                    self.canal_ubicacion = None;
+                    match resultado {
+                        Ok(lista) if !lista.is_empty() => {
+                            self.resultados_ubicacion = lista;
+                            self.aviso_clima = Some(t(self.idioma(), "es_esta_ciudad").to_string());
+                        }
+                        Ok(_) => {
+                            self.resultados_ubicacion.clear();
+                            self.aviso_clima = Some(t(self.idioma(), "ciudad_no_encontrada").to_string());
                         }
                         Err(e) => self.aviso_clima = Some(e),
                     }
@@ -929,7 +998,9 @@ mod gui {
                             if self.ajustes.panel_abierto && !self.estado.tarea.is_empty() {
                                 ui.label(RichText::new(&self.estado.tarea).color(tenue).size(12.0));
                             }
-                            let mensaje = if self.estado.mensaje.is_empty() {
+                            let mensaje = if self.ajustes.clima_activo && !self.ubicacion_guardada() {
+                                format!("☂ {}", t(idioma, "coloca_ciudad"))
+                            } else if self.estado.mensaje.is_empty() {
                                 t(idioma, "sin_mensaje").to_string()
                             } else {
                                 self.estado.mensaje.clone()
@@ -1768,31 +1839,97 @@ mod gui {
                                 ui.separator();
                                 ui.label(RichText::new(t(idioma, "clima")).strong());
                                 ui.label(RichText::new(t(idioma, "clima_ayuda")).color(tenue).size(11.0));
+                                let antes = self.ajustes.clima_activo;
                                 if ui.checkbox(&mut self.ajustes.clima_activo, t(idioma, "activar_clima")).changed() {
-                                    self.guardar_ajustes();
+                                    if self.ajustes.clima_activo && !antes && !self.ubicacion_guardada() {
+                                        // Primera activación: pide ciudad o código postal.
+                                        self.pedir_ciudad();
+                                    } else {
+                                        if self.ajustes.clima_activo { self.consultar_clima_guardado(); }
+                                        self.guardar_ajustes();
+                                    }
                                 }
-                                ui.horizontal_wrapped(|ui| {
-                                    ui.label(t(idioma, "ciudad"));
-                                    if ui.add(egui::TextEdit::singleline(&mut self.ajustes.ciudad).desired_width(110.0)).changed() { self.guardar_ajustes(); }
-                                    ui.label(t(idioma, "latitud"));
-                                    if ui.add(egui::TextEdit::singleline(&mut self.ajustes.latitud).desired_width(80.0)).changed() { self.guardar_ajustes(); }
-                                    ui.label(t(idioma, "longitud"));
-                                    if ui.add(egui::TextEdit::singleline(&mut self.ajustes.longitud).desired_width(80.0)).changed() { self.guardar_ajustes(); }
-                                });
-                                ui.horizontal_wrapped(|ui| {
-                                    if ui.button(t(idioma, "actualizar_clima")).clicked() {
-                                        let lat = self.ajustes.latitud.trim().parse::<f64>();
-                                        let lon = self.ajustes.longitud.trim().parse::<f64>();
-                                        match (lat, lon) {
-                                            (Ok(lat), Ok(lon)) => {
-                                                let (tx, rx) = std::sync::mpsc::channel();
-                                                self.canal_clima = Some(rx);
-                                                std::thread::spawn(move || { let _ = tx.send(clima::consultar(lat, lon)); });
+                                if self.ubicacion_guardada() && !self.editando_ubicacion {
+                                    let guardada = Ubicacion {
+                                        nombre: self.ajustes.ciudad.clone(),
+                                        region: self.ajustes.region.clone(),
+                                        pais: self.ajustes.pais.clone(),
+                                        codigo_postal: self.ajustes.codigo_postal.clone(),
+                                        latitud: self.ajustes.latitud.trim().parse().unwrap_or(0.0),
+                                        longitud: self.ajustes.longitud.trim().parse().unwrap_or(0.0),
+                                        zona_horaria: self.ajustes.zona_horaria.clone(),
+                                    };
+                                    ui.label(RichText::new(format!("📍 {}: {}", t(idioma, "ciudad_guardada"), guardada.etiqueta())).strong());
+                                    ui.horizontal_wrapped(|ui| {
+                                        if ui.button(t(idioma, "actualizar_clima")).clicked() {
+                                            self.consultar_clima_guardado();
+                                        }
+                                        if ui.button(t(idioma, "cambiar_ciudad")).clicked() {
+                                            self.editando_ubicacion = true;
+                                            self.busqueda_ubicacion.clear();
+                                            self.resultados_ubicacion.clear();
+                                            self.aviso_clima = Some(t(idioma, "coloca_ciudad").to_string());
+                                        }
+                                        if ui.button(t(idioma, "borrar_ciudad")).clicked() {
+                                            self.ajustes.ciudad.clear();
+                                            self.ajustes.region.clear();
+                                            self.ajustes.pais.clear();
+                                            self.ajustes.codigo_postal.clear();
+                                            self.ajustes.zona_horaria.clear();
+                                            self.ajustes.latitud.clear();
+                                            self.ajustes.longitud.clear();
+                                            self.lectura_clima = LecturaClima::default();
+                                            self.aviso_clima = Some(t(idioma, "coloca_ciudad").to_string());
+                                            self.editando_ubicacion = true;
+                                            self.guardar_ajustes();
+                                        }
+                                    });
+                                } else {
+                                    // La mascota pide: «Coloca tu ciudad o código postal».
+                                    ui.label(RichText::new(format!("☂ {}", t(idioma, "coloca_ciudad"))).strong().size(15.0));
+                                    ui.label(RichText::new(t(idioma, "coloca_ciudad_ayuda")).color(tenue).size(11.0));
+                                    let mut buscar = false;
+                                    ui.horizontal(|ui| {
+                                        let campo = ui.add(egui::TextEdit::singleline(&mut self.busqueda_ubicacion)
+                                            .hint_text(t(idioma, "coloca_ciudad"))
+                                            .desired_width(190.0));
+                                        if campo.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                                            buscar = true;
+                                        }
+                                        let etiqueta = if self.canal_ubicacion.is_some() {
+                                            t(idioma, "buscando_ciudad")
+                                        } else {
+                                            t(idioma, "buscar_ciudad")
+                                        };
+                                        if ui.button(etiqueta).clicked() { buscar = true; }
+                                    });
+                                    if buscar && self.canal_ubicacion.is_none() {
+                                        let consulta = self.busqueda_ubicacion.clone();
+                                        let idioma_busqueda = idioma;
+                                        let (tx, rx) = std::sync::mpsc::channel();
+                                        self.canal_ubicacion = Some(rx);
+                                        std::thread::spawn(move || {
+                                            let _ = tx.send(clima::buscar_ubicacion(&consulta, idioma_busqueda));
+                                        });
+                                    }
+                                    let resultados = self.resultados_ubicacion.clone();
+                                    if !resultados.is_empty() {
+                                        ui.label(RichText::new(t(idioma, "es_esta_ciudad")).strong());
+                                        for u in resultados {
+                                            if ui.button(format!("📍 {}", u.etiqueta())).clicked() {
+                                                self.confirmar_ubicacion(u);
                                             }
-                                            _ => self.aviso_clima = Some("Escribe latitud y longitud de donde vives (p. ej. 37.39 y -5.99). Sin lectura.".into()),
                                         }
                                     }
-                                    ui.label(RichText::new(self.aviso_clima.clone().unwrap_or_else(|| t(idioma, "sin_lectura").to_string())).color(tenue).size(11.0));
+                                }
+                                ui.label(RichText::new(self.aviso_clima.clone().unwrap_or_else(|| t(idioma, "sin_lectura").to_string())).color(tenue).size(11.0));
+                                egui::CollapsingHeader::new(t(idioma, "coordenadas_avanzado")).show(ui, |ui| {
+                                    ui.horizontal_wrapped(|ui| {
+                                        ui.label(t(idioma, "latitud"));
+                                        if ui.add(egui::TextEdit::singleline(&mut self.ajustes.latitud).desired_width(80.0)).changed() { self.guardar_ajustes(); }
+                                        ui.label(t(idioma, "longitud"));
+                                        if ui.add(egui::TextEdit::singleline(&mut self.ajustes.longitud).desired_width(80.0)).changed() { self.guardar_ajustes(); }
+                                    });
                                 });
                                 ui.horizontal_wrapped(|ui| {
                                     ui.label(t(idioma, "cumpleanos"));

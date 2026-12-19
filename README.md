@@ -52,7 +52,7 @@ En `rust/` está **MascotaIA**, una implementación propia en Rust:
   Tetris mini y Pong de píxeles con la mascota, paseo por esquinas,
   modo rendimiento, pomodoro, reloj, varias mascotas y ropa de
   temporada, todo desactivable.
-- **Clima y hora local vivos** con ubicación escrita por ti y
+- **Clima y hora local vivos (0.10.0)**: al activarlo la mascota pide «Coloca tu ciudad o código postal», eliges tu ciudad de la lista para confirmar (Open-Meteo, sin clave) y se guarda solo en tu PC, editable y borrable, sin rastreo; ubicación escrita por ti y
   Open-Meteo sin clave: lluvia con paraguas, sol con gafas, nieve con
   bufanda, noche con luna, cumpleaños, batería baja, CPU caliente y
   música sonando.

@@ -119,6 +119,95 @@ pub fn consultar(latitud: f64, longitud: f64) -> Result<LecturaClima, String> {
     })
 }
 
+/// Lugar encontrado por geocodificación a partir de la ciudad o el
+/// código postal que escribió el usuario. Solo se guarda en local
+/// tras que el usuario lo confirme en la lista de resultados.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ubicacion {
+    pub nombre: String,
+    pub region: String,
+    pub pais: String,
+    pub codigo_postal: String,
+    pub latitud: f64,
+    pub longitud: f64,
+    pub zona_horaria: String,
+}
+
+impl Ubicacion {
+    pub fn etiqueta(&self) -> String {
+        let mut partes = vec![self.nombre.clone()];
+        if !self.region.is_empty() && self.region != self.nombre { partes.push(self.region.clone()); }
+        if !self.pais.is_empty() { partes.push(self.pais.clone()); }
+        let mut texto = partes.join(", ");
+        if !self.codigo_postal.is_empty() { texto.push_str(&format!(" · {}", self.codigo_postal)); }
+        texto
+    }
+}
+
+fn codificar_consulta(texto: &str) -> String {
+    let mut salida = String::new();
+    for b in texto.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => salida.push(b as char),
+            b' ' => salida.push('+'),
+            _ => salida.push_str(&format!("%{b:02X}")),
+        }
+    }
+    salida
+}
+
+/// Interpreta la respuesta de Open-Meteo Geocoding. Separado de la red
+/// para poder probarlo sin conexión.
+pub fn interpretar_geocodificacion(v: &serde_json::Value, consulta: &str) -> Vec<Ubicacion> {
+    let consulta = consulta.trim();
+    let es_postal = !consulta.is_empty() && consulta.chars().all(|c| c.is_ascii_digit());
+    let Some(resultados) = v["results"].as_array() else { return Vec::new() };
+    resultados.iter().filter_map(|r| {
+        let nombre = r["name"].as_str()?.to_string();
+        let latitud = r["latitude"].as_f64()?;
+        let longitud = r["longitude"].as_f64()?;
+        let postales: Vec<String> = r["postcodes"].as_array()
+            .map(|a| a.iter().filter_map(|p| p.as_str().map(str::to_string)).collect())
+            .unwrap_or_default();
+        let codigo_postal = if es_postal && postales.iter().any(|p| p == consulta) {
+            consulta.to_string()
+        } else { String::new() };
+        Some(Ubicacion {
+            nombre,
+            region: r["admin1"].as_str().unwrap_or_default().to_string(),
+            pais: r["country"].as_str().unwrap_or_default().to_string(),
+            codigo_postal,
+            latitud,
+            longitud,
+            zona_horaria: r["timezone"].as_str().unwrap_or_default().to_string(),
+        })
+    }).collect()
+}
+
+/// Busca ciudad o código postal con Open-Meteo Geocoding (gratuito,
+/// sin clave). Nunca rastrea: solo busca lo que el usuario escribió.
+pub fn buscar_ubicacion(consulta: &str, idioma: crate::i18n::Idioma) -> Result<Vec<Ubicacion>, String> {
+    let consulta = consulta.trim();
+    if consulta.chars().count() < 2 {
+        return Err("Escribe tu ciudad o código postal.".into());
+    }
+    let lang = match idioma { crate::i18n::Idioma::Es => "es", crate::i18n::Idioma::En => "en", crate::i18n::Idioma::Zh => "zh" };
+    let url = format!(
+        "https://geocoding-api.open-meteo.com/v1/search?name={}&count=5&language={lang}&format=json",
+        codificar_consulta(consulta)
+    );
+    let salida = std::process::Command::new("curl")
+        .args(["-fsSL", "--max-time", "20", &url])
+        .output()
+        .map_err(|e| format!("No se pudo ejecutar curl: {e}"))?;
+    if !salida.status.success() {
+        return Err("Open-Meteo no respondió. Sin lectura.".into());
+    }
+    let v: serde_json::Value =
+        serde_json::from_slice(&salida.stdout).map_err(|e| format!("Ubicación no entendida: {e}"))?;
+    Ok(interpretar_geocodificacion(&v, consulta))
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MomentoDia {
     Manana,
@@ -200,6 +289,22 @@ mod pruebas {
         assert_eq!(Clima::desde_codigo(95), Clima::Tormenta);
         assert_eq!(Clima::desde_codigo(999), Clima::SinLectura);
         assert_eq!(Clima::Lluvia.adorno(), "☂");
+    }
+
+    #[test]
+    fn geocodificacion_ciudad_y_codigo_postal() {
+        let v: serde_json::Value = serde_json::json!({"results":[{
+            "name":"Sevilla","latitude":37.38283,"longitude":-5.97317,
+            "admin1":"Andalucía","country":"España","timezone":"Europe/Madrid",
+            "postcodes":["41001","41002"]}]});
+        let por_ciudad = interpretar_geocodificacion(&v, "Sevilla");
+        assert_eq!(por_ciudad.len(), 1);
+        assert_eq!(por_ciudad[0].etiqueta(), "Sevilla, Andalucía, España");
+        let por_postal = interpretar_geocodificacion(&v, "41001");
+        assert_eq!(por_postal[0].codigo_postal, "41001");
+        assert!(por_postal[0].etiqueta().contains("41001"));
+        assert!(interpretar_geocodificacion(&serde_json::json!({}), "Nada").is_empty());
+        assert_eq!(codificar_consulta("San José"), "San+Jos%C3%A9");
     }
 
     #[test]
