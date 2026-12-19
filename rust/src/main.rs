@@ -22,6 +22,7 @@ fn main() {
         Some("doctor") => doctor(),
         Some("conexiones") => conexiones_cli(),
         Some("interactuar") => interactuar_cli(),
+        Some("accion") => accion_cli(&args[1..]),
         Some("--help") | Some("-h") | Some("ayuda") => ayuda(),
         Some(otro) => {
             eprintln!("Modo desconocido: {otro}\n");
@@ -34,7 +35,7 @@ fn main() {
 
 fn ayuda() {
     println!(
-        "MascotaIA {}\n\nUso:\n  mascota-ia                 Abre la mascota de escritorio\n  mascota-ia mcp             Servidor MCP por stdio (Claude, agy, otros)\n  mascota-ia avisar <agente> <estado> [mensaje]\n                             agentes: claude agy codex gemini cursor opencode otro\n                             estados: trabajando esperando error reposo terminado\n  mascota-ia doctor          Comprueba estado, rutas y agentes conocidos\n  mascota-ia conexiones      Detecta sesiones locales y MCP sin leer secretos\n  mascota-ia interactuar     Alterna click-through (para atajo de Hyprland, p. ej. SUPER+F8)",
+        "MascotaIA {}\n\nUso:\n  mascota-ia                 Abre la mascota de escritorio\n  mascota-ia mcp             Servidor MCP por stdio (Claude, agy, otros)\n  mascota-ia avisar <agente> <estado> [mensaje]\n                             agentes: claude agy codex gemini cursor opencode otro\n                             estados: trabajando esperando error reposo terminado\n  mascota-ia doctor          Comprueba estado, rutas y agentes conocidos\n  mascota-ia conexiones      Detecta sesiones locales y MCP sin leer secretos\n  mascota-ia interactuar     Alterna click-through (para atajo de Hyprland, p. ej. SUPER+F8)\n  mascota-ia accion <clave>  Ejecuta una acción de menú en la mascota abierta (hablar, juegos, conexiones…)",
         env!("CARGO_PKG_VERSION")
     );
 }
@@ -95,6 +96,20 @@ fn doctor() {
     }
     println!("Clave API de Gemini guardada en MascotaIA: {}", if conexiones::clave_gemini_guardada() { "sí, solo en este PC (no se muestra)" } else { "Sin lectura" });
     println!("Mascota suelta sin pestaña, siempre visible, transparencia, paseo por la pantalla y click-through: Sin verificar hasta probarla en TitanOS/Hyprland (reglas en el README).");
+}
+
+fn accion_cli(args: &[String]) {
+    let Some(clave) = args.first() else {
+        eprintln!("Uso: mascota-ia accion <hablar|juegos|tetris|pong|emociones|mascotas|conexiones|clima|ajustes|panel|pomodoro|recordatorios|actualizar|click-through|paseo|tema|cerrar>");
+        std::process::exit(2);
+    };
+    match mascota_ia::menus::Accion::desde_clave(clave) {
+        Some(accion) => match mascota_ia::menus::pedir_accion(accion) {
+            Ok(()) => println!("Acción pedida a la mascota: {}", accion.clave()),
+            Err(e) => { eprintln!("No se pudo pedir: {e}"); std::process::exit(1); }
+        },
+        None => { eprintln!("Acción no válida: {clave}"); std::process::exit(2); }
+    }
 }
 
 fn interactuar_cli() {
@@ -162,6 +177,7 @@ mod gui {
     use mascota_ia::mascotas::{self, arte, Expresion, Mascota};
     use mascota_ia::conexiones::{self, Conexion};
     use mascota_ia::modelo::{self, Estado};
+    use mascota_ia::menus::{self, Accion};
     use mascota_ia::ventana;
     use serde::{Deserialize, Serialize};
     use std::path::PathBuf;
@@ -209,14 +225,25 @@ mod gui {
         cumpleanos: String,
         #[serde(default)]
         cuenta_atras: String,
+        #[serde(default = "verdadero")]
+        menus_avanzados: bool,
+        #[serde(default = "verdadero")]
+        menu_radial: bool,
+        #[serde(default = "verdadero")]
+        acciones_burbuja: bool,
+        #[serde(default)]
+        menu_bandeja: bool,
+        #[serde(default = "tema_defecto")]
+        tema: String,
     }
+    fn tema_defecto() -> String { "tema_oscuro".into() }
     fn verdadero() -> bool { true }
     fn tamano_defecto() -> f32 {
         240.0
     }
     impl Default for Ajustes {
         fn default() -> Self {
-            Self { mascota: "sirvienta-azul".into(), idioma: Idioma::del_sistema().clave().into(), panel_abierto: false, click_through: false, tamano: tamano_defecto(), simbolos: true, frases: true, sonidos: false, vida: true, paseo: true, rendimiento: false, varias_mascotas: false, temporada: true, mejor_tetris: 0, victorias_pong: 0, clima_activo: false, ciudad: String::new(), latitud: String::new(), longitud: String::new(), cumpleanos: String::new(), cuenta_atras: String::new() }
+            Self { mascota: "sirvienta-azul".into(), idioma: Idioma::del_sistema().clave().into(), panel_abierto: false, click_through: false, tamano: tamano_defecto(), simbolos: true, frases: true, sonidos: false, vida: true, paseo: true, rendimiento: false, varias_mascotas: false, temporada: true, mejor_tetris: 0, victorias_pong: 0, clima_activo: false, ciudad: String::new(), latitud: String::new(), longitud: String::new(), cumpleanos: String::new(), cuenta_atras: String::new(), menus_avanzados: true, menu_radial: true, acciones_burbuja: true, menu_bandeja: false, tema: tema_defecto() }
         }
     }
     fn ruta_ajustes() -> PathBuf {
@@ -271,6 +298,13 @@ mod gui {
         click_through_aplicado: Option<bool>,
         paseo_pausa_hasta: Option<std::time::Instant>,
         ultimo_paseo: std::time::Instant,
+        radial_abierto: bool,
+        radial_desde: std::time::Instant,
+        radial_submenu: Option<Accion>,
+        seccion: &'static str,
+        busqueda: String,
+        bandeja_lanzada: bool,
+        bandeja_aviso: Option<String>,
     }
 
     impl App {
@@ -320,6 +354,13 @@ mod gui {
                 click_through_aplicado: None,
                 paseo_pausa_hasta: None,
                 ultimo_paseo: std::time::Instant::now(),
+                radial_abierto: false,
+                radial_desde: std::time::Instant::now(),
+                radial_submenu: None,
+                seccion: "inicio",
+                busqueda: String::new(),
+                bandeja_lanzada: false,
+                bandeja_aviso: None,
             }
         }
         fn idioma(&self) -> Idioma {
@@ -403,6 +444,55 @@ mod gui {
             self.expresion_manual
                 .unwrap_or_else(|| Expresion::desde_estado(self.estado.estado))
         }
+        /// Ejecuta una acción de menú (radial, burbuja, buscador,
+        /// bandeja o atajo). La mascota sigue suelta: las secciones
+        /// abren el panel junto a ella y al cerrarlo queda solo ella.
+        fn ejecutar_accion(&mut self, accion: Accion, ctx: &egui::Context) {
+            self.radial_abierto = false;
+            self.radial_submenu = None;
+            match accion {
+                Accion::Hablar => {
+                    let actual = self.emocion_manual
+                        .unwrap_or_else(|| Emocion::desde_estado(self.estado.estado));
+                    let nueva = actual.siguiente();
+                    self.emocion_manual = Some(nueva);
+                    self.emocion_hasta = Some(std::time::Instant::now() + std::time::Duration::from_secs(6));
+                    self.expresion_manual = Some(nueva.expresion());
+                    self.expresion_hasta = self.emocion_hasta;
+                    if self.ajustes.sonidos { emociones::sonar(nueva); }
+                }
+                Accion::Tetris => { self.juego = Some("tetris"); self.seccion = "juegos"; self.ajustes.panel_abierto = true; }
+                Accion::Pong => { self.juego = Some("pong"); self.seccion = "juegos"; self.ajustes.panel_abierto = true; }
+                Accion::Pomodoro => { self.pomodoro_hasta = Some(modelo::ahora_unix() + 25 * 60); self.seccion = "juegos"; self.ajustes.panel_abierto = true; }
+                Accion::Panel => { self.ajustes.panel_abierto = !self.ajustes.panel_abierto; }
+                Accion::ClickThrough => {
+                    self.ajustes.click_through = !self.ajustes.click_through;
+                    let _ = ventana::fijar_interactuar(!self.ajustes.click_through);
+                }
+                Accion::Paseo => { self.ajustes.paseo = !self.ajustes.paseo; }
+                Accion::Tema => { self.ajustes.tema = menus::tema_siguiente(&self.ajustes.tema).clave.to_string(); }
+                Accion::Cerrar => { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
+                Accion::Clima => {
+                    self.seccion = "clima";
+                    self.ajustes.panel_abierto = true;
+                    if self.ajustes.clima_activo {
+                        if let (Ok(lat), Ok(lon)) = (
+                            self.ajustes.latitud.trim().parse::<f64>(),
+                            self.ajustes.longitud.trim().parse::<f64>(),
+                        ) {
+                            let (tx, rx) = std::sync::mpsc::channel();
+                            self.canal_clima = Some(rx);
+                            std::thread::spawn(move || { let _ = tx.send(clima::consultar(lat, lon)); });
+                        }
+                    }
+                }
+                otra => {
+                    if let Some(seccion) = otra.seccion() { self.seccion = seccion; }
+                    self.ajustes.panel_abierto = true;
+                }
+            }
+            self.guardar_ajustes();
+        }
         fn comprobar_recordatorios(&mut self) {
             let vencidos = self.estado.vencidos(modelo::ahora_unix());
             if let Some(r) = vencidos.into_iter().next() {
@@ -438,9 +528,27 @@ mod gui {
             // Modo mascota suelta o con panel: la ventana crece al
             // abrir el panel y se encoge al cerrarlo, dejando solo
             // la mascota flotando por la pantalla.
-            if self.ventana_con_panel != Some(self.ajustes.panel_abierto) {
-                self.ventana_con_panel = Some(self.ajustes.panel_abierto);
-                let [ancho, alto] = ventana::tamano_ventana(self.ajustes.panel_abierto, self.ajustes.tamano);
+            // Acción externa (menú de bandeja o `mascota-ia accion`).
+            if let Some(accion) = menus::accion_pendiente() {
+                self.ejecutar_accion(accion, ctx);
+            }
+            if self.ajustes.menus_avanzados && self.ajustes.menu_bandeja && !self.bandeja_lanzada {
+                self.bandeja_lanzada = true;
+                if !menus::lanzar_bandeja(self.idioma()) {
+                    self.bandeja_aviso = Some(t(self.idioma(), "bandeja_no_disponible").to_string());
+                }
+            }
+            // El radial se cierra solo si nadie lo toca.
+            if self.radial_abierto
+                && menus::debe_cerrarse(self.radial_desde.elapsed().as_secs_f64(), 9.0)
+            {
+                self.radial_abierto = false;
+                self.radial_submenu = None;
+            }
+            let ventana_grande = self.ajustes.panel_abierto || self.radial_abierto;
+            if self.ventana_con_panel != Some(ventana_grande) {
+                self.ventana_con_panel = Some(ventana_grande);
+                let [ancho, alto] = ventana::tamano_ventana(ventana_grande, self.ajustes.tamano);
                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(ancho, alto)));
             }
             // Click-through opcional: ajuste, tecla F8 dentro de la
@@ -462,7 +570,7 @@ mod gui {
             // sin panel y sin que David la esté arrastrando. En
             // Wayland el compositor puede ignorar la posición:
             // «Sin verificar» en Hyprland (regla pin en el README).
-            if self.ajustes.paseo && !self.ajustes.panel_abierto && !self.arrastrando
+            if self.ajustes.paseo && !self.ajustes.panel_abierto && !self.radial_abierto && !self.arrastrando
                 && self.estado.estado == mascota_ia::modelo::EstadoAgente::Reposo
                 && self.paseo_pausa_hasta.map(|h| std::time::Instant::now() >= h).unwrap_or(true)
                 && self.ultimo_paseo.elapsed().as_millis() > 600
@@ -514,6 +622,42 @@ mod gui {
             ));
             if tecla_t { self.juego = Some("tetris"); }
             if tecla_p { self.juego = Some("pong"); }
+            if self.ajustes.menus_avanzados && !ctx.memory(|m| m.focused().is_some()) {
+                let (m, h, g, c, a, w, e, esc, ctrl_k) = ctx.input(|i| (
+                    i.key_pressed(egui::Key::M), i.key_pressed(egui::Key::H),
+                    i.key_pressed(egui::Key::G), i.key_pressed(egui::Key::C),
+                    i.key_pressed(egui::Key::A), i.key_pressed(egui::Key::W),
+                    i.key_pressed(egui::Key::E), i.key_pressed(egui::Key::Escape),
+                    i.modifiers.ctrl && i.key_pressed(egui::Key::K),
+                ));
+                if ctrl_k {
+                    self.ajustes.panel_abierto = true;
+                    self.seccion = "inicio";
+                } else if esc {
+                    self.radial_abierto = false;
+                    self.radial_submenu = None;
+                    self.ajustes.panel_abierto = false;
+                } else if m {
+                    self.radial_abierto = !self.radial_abierto;
+                    self.radial_desde = std::time::Instant::now();
+                } else if h { self.ejecutar_accion(Accion::Hablar, ctx); }
+                else if g { self.ejecutar_accion(Accion::Juegos, ctx); }
+                else if c { self.ejecutar_accion(Accion::Conexiones, ctx); }
+                else if a { self.ejecutar_accion(Accion::Ajustes, ctx); }
+                else if w { self.ejecutar_accion(Accion::Clima, ctx); }
+                else if e { self.ejecutar_accion(Accion::Emociones, ctx); }
+                if self.radial_abierto {
+                    let numero = ctx.input(|i| {
+                        [egui::Key::Num1, egui::Key::Num2, egui::Key::Num3, egui::Key::Num4,
+                         egui::Key::Num5, egui::Key::Num6, egui::Key::Num7, egui::Key::Num8]
+                            .iter().position(|k| i.key_pressed(*k))
+                    });
+                    if let Some(n) = numero {
+                        let accion = menus::RADIAL[n].accion;
+                        self.ejecutar_accion(accion, ctx);
+                    }
+                }
+            }
             match self.juego {
                 Some("tetris") => {
                     if izq { self.tetris.mover(-1); }
@@ -548,10 +692,12 @@ mod gui {
             let idioma = self.idioma();
             let mascota: Mascota = mascotas::buscar(&self.ajustes.mascota);
             let tiempo = self.inicio.elapsed().as_secs_f64();
-            let fondo = Color32::from_rgba_unmultiplied(13, 17, 28, 232);
-            let tarjeta = Color32::from_rgba_unmultiplied(24, 31, 48, 240);
-            let texto = Color32::from_rgb(241, 245, 249);
-            let tenue = Color32::from_rgb(148, 163, 184);
+            let tema = menus::tema(&self.ajustes.tema);
+            let fondo = Color32::from_rgba_unmultiplied(tema.fondo[0], tema.fondo[1], tema.fondo[2], tema.fondo[3]);
+            let tarjeta = Color32::from_rgba_unmultiplied(tema.tarjeta[0], tema.tarjeta[1], tema.tarjeta[2], tema.tarjeta[3]);
+            let texto = Color32::from_rgb(tema.texto[0], tema.texto[1], tema.texto[2]);
+            let tenue = Color32::from_rgb(tema.tenue[0], tema.tenue[1], tema.tenue[2]);
+            let acento = Color32::from_rgb(tema.acento[0], tema.acento[1], tema.acento[2]);
             let expresion_base = self.expresion_actual();
             let emocion = if self.pulsado_desde.map(|d| d.elapsed().as_millis() > 450).unwrap_or(false) {
                 Emocion::Carino
@@ -642,6 +788,19 @@ mod gui {
                                 self.estado.mensaje.clone()
                             };
                             ui.label(RichText::new(mensaje).size(14.0));
+                            if self.ajustes.menus_avanzados && self.ajustes.acciones_burbuja {
+                                ui.horizontal_wrapped(|ui| {
+                                    for entrada in menus::BURBUJA {
+                                        let etiqueta = format!("{} {}", entrada.icono, t(idioma, entrada.accion.clave()));
+                                        if ui.small_button(etiqueta)
+                                            .on_hover_text(entrada.atajo)
+                                            .clicked()
+                                        {
+                                            self.ejecutar_accion(entrada.accion, ctx);
+                                        }
+                                    }
+                                });
+                            }
                             if self.ajustes.panel_abierto {
                             ui.label(
                                 RichText::new(format!(
@@ -703,6 +862,14 @@ mod gui {
                         self.expresion_hasta = self.emocion_hasta;
                         if self.ajustes.sonidos { emociones::sonar(nueva); }
                     }
+                    if respuesta.secondary_clicked()
+                        && self.ajustes.menus_avanzados && self.ajustes.menu_radial
+                    {
+                        self.radial_abierto = !self.radial_abierto;
+                        self.radial_desde = std::time::Instant::now();
+                        self.radial_submenu = None;
+                    }
+                    if !(self.ajustes.menus_avanzados && self.ajustes.menu_radial) {
                     respuesta.context_menu(|ui| {
                         let etiqueta_panel = if self.ajustes.panel_abierto {
                             t(idioma, "cerrar_panel")
@@ -733,6 +900,7 @@ mod gui {
                             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                         }
                     });
+                    }
                     if mascota.sprite {
                         if let Some(textura) = self.textura_sprite(ctx, mascota.clave, self.estado.estado) {
                             // Animación por estado sobre el frame sprite.
@@ -864,6 +1032,104 @@ mod gui {
                             }
                         }
                     }
+                    // Menú radial junto a la mascota suelta: anillo de
+                    // acciones rápidas con apertura suave; se cierra
+                    // solo a los 9 s, con Esc o al elegir.
+                    if self.radial_abierto && self.ajustes.menus_avanzados {
+                        let progreso = menus::apertura(self.radial_desde.elapsed().as_secs_f64());
+                        let centro = rect.center();
+                        let radio = 122.0 * progreso;
+                        let pintor = ui.painter().clone();
+                        pintor.circle_filled(centro, 46.0 * progreso,
+                            Color32::from_rgba_unmultiplied(tema.fondo[0], tema.fondo[1], tema.fondo[2], 220));
+                        pintor.circle_stroke(centro, 46.0 * progreso, Stroke::new(2.0_f32, acento));
+                        pintor.text(centro + egui::vec2(0.0, -12.0), egui::Align2::CENTER_CENTER,
+                            emocion.simbolo(), egui::FontId::proportional(26.0), acento);
+                        pintor.text(centro + egui::vec2(0.0, 16.0), egui::Align2::CENTER_CENTER,
+                            t(idioma, "menu_principal"), egui::FontId::proportional(11.0), texto);
+                        for (i, entrada) in menus::RADIAL.iter().enumerate() {
+                            let [x, y] = menus::posicion_radial(i, menus::RADIAL.len(), [centro.x, centro.y], radio);
+                            let boton = egui::Rect::from_center_size(egui::pos2(x, y), egui::vec2(64.0, 64.0));
+                            let resp = ui.interact(boton, ui.id().with(("radial", i)), egui::Sense::click());
+                            let r_boton = if resp.hovered() { 34.0 } else { 29.0 } * progreso.max(0.2);
+                            pintor.circle_filled(boton.center(), r_boton, tarjeta);
+                            pintor.circle_stroke(boton.center(), r_boton,
+                                Stroke::new(if resp.hovered() { 2.5_f32 } else { 1.2_f32 }, acento));
+                            pintor.text(boton.center() + egui::vec2(0.0, -11.0), egui::Align2::CENTER_CENTER,
+                                entrada.icono, egui::FontId::proportional(19.0), texto);
+                            pintor.text(boton.center() + egui::vec2(0.0, 10.0), egui::Align2::CENTER_CENTER,
+                                t(idioma, entrada.accion.clave()), egui::FontId::proportional(10.0), texto);
+                            pintor.text(boton.center() + egui::vec2(0.0, 23.0), egui::Align2::CENTER_CENTER,
+                                entrada.atajo, egui::FontId::proportional(9.0), tenue);
+                            if resp.clicked() {
+                                self.radial_desde = std::time::Instant::now();
+                                match entrada.accion {
+                                    Accion::Juegos | Accion::Ajustes | Accion::Mascotas | Accion::Emociones => {
+                                        self.radial_submenu = Some(entrada.accion);
+                                    }
+                                    otra => self.ejecutar_accion(otra, ctx),
+                                }
+                            }
+                        }
+                        // Submenú bajo el anillo.
+                        if let Some(sub) = self.radial_submenu {
+                            let area = egui::Rect::from_min_size(
+                                egui::pos2(rect.left() + 8.0, rect.bottom() - 118.0),
+                                egui::vec2(rect.width() - 16.0, 112.0));
+                            pintor.rect_filled(area, Rounding::same(14.0), fondo);
+                            pintor.rect_stroke(area, Rounding::same(14.0), Stroke::new(1.0_f32, acento));
+                            let mut hijo = ui.new_child(egui::UiBuilder::new()
+                                .max_rect(area.shrink(10.0))
+                                .layout(egui::Layout::top_down(egui::Align::Min)));
+                            hijo.label(RichText::new(format!("{} · {}", t(idioma, sub.clave()), t(idioma, "menu_principal"))).strong().color(acento));
+                            hijo.horizontal_wrapped(|ui| {
+                                match sub {
+                                    Accion::Mascotas => {
+                                        for m in mascotas::MASCOTAS.iter().filter(|m| m.sprite) {
+                                            let nombre = match idioma {
+                                                Idioma::Es => m.nombre_es,
+                                                Idioma::En => m.nombre_en,
+                                                Idioma::Zh => m.nombre_zh,
+                                            };
+                                            if ui.small_button(nombre).clicked() {
+                                                self.ajustes.mascota = m.clave.to_string();
+                                                self.guardar_ajustes();
+                                                self.radial_abierto = false;
+                                                self.radial_submenu = None;
+                                            }
+                                        }
+                                    }
+                                    Accion::Emociones => {
+                                        for e in emociones::EMOCIONES {
+                                            if ui.small_button(format!("{} {}", e.simbolo(), e.nombre(idioma))).clicked() {
+                                                self.emocion_manual = Some(*e);
+                                                self.emocion_hasta = None;
+                                                self.expresion_manual = Some(e.expresion());
+                                                self.expresion_hasta = None;
+                                                self.radial_abierto = false;
+                                                self.radial_submenu = None;
+                                            }
+                                        }
+                                    }
+                                    otra => {
+                                        for entrada in menus::submenu(otra) {
+                                            let etiqueta = if entrada.atajo.is_empty() {
+                                                format!("{} {}", entrada.icono, t(idioma, entrada.accion.clave()))
+                                            } else {
+                                                format!("{} {} ({})", entrada.icono, t(idioma, entrada.accion.clave()), entrada.atajo)
+                                            };
+                                            if ui.small_button(etiqueta).clicked() {
+                                                self.ejecutar_accion(entrada.accion, ctx);
+                                            }
+                                        }
+                                        if ui.small_button(format!("▢ {}", t(idioma, "abrir_panel"))).clicked() {
+                                            self.ejecutar_accion(otra, ctx);
+                                        }
+                                    }
+                                }
+                            });
+                        }
+                    }
                     if self.ajustes.panel_abierto {
                         ui.label(RichText::new(t(idioma, "carino_ayuda")).color(tenue).size(11.0));
                         ui.label(RichText::new(t(idioma, "suelta_ayuda")).color(tenue).size(11.0));
@@ -878,6 +1144,59 @@ mod gui {
                             .rounding(Rounding::same(16.0))
                             .inner_margin(egui::Margin::same(12.0))
                             .show(ui, |ui| {
+                                // Menú principal por secciones con buscador.
+                                ui.horizontal(|ui| {
+                                    ui.label(RichText::new(format!("⌂ {}", t(idioma, "menu_principal"))).strong().color(acento).size(16.0));
+                                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                        if ui.small_button("✕").clicked() {
+                                            self.ajustes.panel_abierto = false;
+                                            self.guardar_ajustes();
+                                        }
+                                    });
+                                });
+                                ui.add(egui::TextEdit::singleline(&mut self.busqueda)
+                                    .hint_text(t(idioma, "buscar_menu"))
+                                    .desired_width(f32::INFINITY));
+                                if !self.busqueda.trim().is_empty() {
+                                    let resultados = menus::buscar(&self.busqueda, idioma);
+                                    if resultados.is_empty() {
+                                        ui.label(RichText::new(t(idioma, "sin_resultados")).color(tenue));
+                                    }
+                                    for entrada in resultados {
+                                        let etiqueta = if entrada.atajo.is_empty() {
+                                            format!("{} {} · {}", entrada.icono, t(idioma, entrada.accion.clave()), t(idioma, entrada.seccion))
+                                        } else {
+                                            format!("{} {} · {} ({})", entrada.icono, t(idioma, entrada.accion.clave()), t(idioma, entrada.seccion), entrada.atajo)
+                                        };
+                                        if ui.button(etiqueta).clicked() {
+                                            self.busqueda.clear();
+                                            self.ejecutar_accion(entrada.accion, ctx);
+                                        }
+                                    }
+                                    ui.separator();
+                                }
+                                ui.horizontal_wrapped(|ui| {
+                                    for (clave, icono) in menus::SECCIONES {
+                                        let etiqueta = format!("{icono} {}", t(idioma, clave));
+                                        if ui.selectable_label(self.seccion == *clave, etiqueta).clicked() {
+                                            self.seccion = clave;
+                                        }
+                                    }
+                                });
+                                ui.label(RichText::new(t(idioma, "atajos")).color(tenue).size(10.0));
+                                ui.separator();
+                                if self.seccion == "inicio" {
+                                    ui.horizontal_wrapped(|ui| {
+                                        for entrada in menus::CATALOGO.iter().take(12) {
+                                            let etiqueta = format!("{} {}", entrada.icono, t(idioma, entrada.accion.clave()));
+                                            if ui.button(etiqueta).on_hover_text(entrada.atajo).clicked() {
+                                                self.ejecutar_accion(entrada.accion, ctx);
+                                            }
+                                        }
+                                    });
+                                    ui.separator();
+                                }
+                                if self.seccion == "mascota" {
                                 ui.label(RichText::new(t(idioma, "mascota")).strong());
                                 ui.horizontal_wrapped(|ui| {
                                     for m in mascotas::MASCOTAS {
@@ -1003,6 +1322,8 @@ mod gui {
                                         }
                                     });
                                 }
+                                }
+                                if self.seccion == "emociones" {
                                 ui.separator();
                                 ui.label(RichText::new(t(idioma, "emociones")).strong());
                                 ui.horizontal_wrapped(|ui| {
@@ -1027,6 +1348,8 @@ mod gui {
                                     cambio |= ui.checkbox(&mut self.ajustes.vida, t(idioma, "vida")).changed();
                                     if cambio { self.guardar_ajustes(); }
                                 });
+                                }
+                                if self.seccion == "agente" {
                                 ui.separator();
                                 ui.label(RichText::new(t(idioma, "agente")).strong());
                                 ui.horizontal_wrapped(|ui| {
@@ -1107,6 +1430,8 @@ mod gui {
                                         self.nuevo_texto.clear();
                                     }
                                 });
+                                }
+                                if self.seccion == "ajustes" {
                                 ui.separator();
                                 ui.label(RichText::new(t(idioma, "actualizacion")).strong());
                                 ui.label(RichText::new(self.aviso_actualizacion.clone().unwrap_or_else(|| t(idioma, "sin_actualizacion").to_string())).color(tenue).size(11.0));
@@ -1147,6 +1472,8 @@ mod gui {
                                         });
                                     }
                                 }
+                                }
+                                if self.seccion == "juegos" {
                                 ui.separator();
                                 ui.label(RichText::new(t(idioma, "juegos")).strong());
                                 ui.label(RichText::new(t(idioma, "juegos_ayuda")).color(tenue).size(11.0));
@@ -1237,6 +1564,8 @@ mod gui {
                                         }
                                     }
                                 });
+                                }
+                                if self.seccion == "clima" {
                                 ui.separator();
                                 ui.label(RichText::new(t(idioma, "clima")).strong());
                                 ui.label(RichText::new(t(idioma, "clima_ayuda")).color(tenue).size(11.0));
@@ -1272,6 +1601,8 @@ mod gui {
                                     ui.label(t(idioma, "cuenta_atras"));
                                     if ui.add(egui::TextEdit::singleline(&mut self.ajustes.cuenta_atras).desired_width(100.0)).changed() { self.guardar_ajustes(); }
                                 });
+                                }
+                                if self.seccion == "conexiones" {
                                 ui.separator();
                                 ui.label(RichText::new(t(idioma, "conexiones")).strong());
                                 ui.label(RichText::new(t(idioma, "conexiones_nota")).color(tenue).size(11.0));
@@ -1357,6 +1688,34 @@ mod gui {
                                 if let Some(aviso) = &self.aviso_conexiones {
                                     ui.label(RichText::new(aviso).color(Color32::from_rgb(74, 222, 128)).size(11.0));
                                 }
+                                }
+                                if self.seccion == "ajustes" {
+                                ui.separator();
+                                ui.label(RichText::new(t(idioma, "menus_avanzados")).strong());
+                                ui.horizontal_wrapped(|ui| {
+                                    let mut cambio = false;
+                                    cambio |= ui.checkbox(&mut self.ajustes.menus_avanzados, t(idioma, "menus_avanzados")).changed();
+                                    cambio |= ui.checkbox(&mut self.ajustes.menu_radial, t(idioma, "menu_radial")).changed();
+                                    cambio |= ui.checkbox(&mut self.ajustes.acciones_burbuja, t(idioma, "acciones_burbuja")).changed();
+                                    if ui.checkbox(&mut self.ajustes.menu_bandeja, t(idioma, "menu_bandeja")).changed() {
+                                        self.bandeja_lanzada = false;
+                                        cambio = true;
+                                    }
+                                    if cambio { self.guardar_ajustes(); }
+                                });
+                                if let Some(aviso) = &self.bandeja_aviso {
+                                    ui.label(RichText::new(aviso).color(tenue).size(11.0));
+                                }
+                                ui.label(RichText::new(t(idioma, "radial_ayuda")).color(tenue).size(11.0));
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.label(RichText::new(t(idioma, "tema")).strong());
+                                    for tema_opcion in menus::TEMAS {
+                                        if ui.selectable_label(self.ajustes.tema == tema_opcion.clave, t(idioma, tema_opcion.clave)).clicked() {
+                                            self.ajustes.tema = tema_opcion.clave.to_string();
+                                            self.guardar_ajustes();
+                                        }
+                                    }
+                                });
                                 ui.separator();
                                 ui.horizontal(|ui| {
                                     ui.label(RichText::new(t(idioma, "idioma")).strong());
@@ -1368,6 +1727,7 @@ mod gui {
                                     }
                                 });
                                 ui.label(RichText::new(t(idioma, "siempre_visible")).color(tenue).size(11.0));
+                                }
                             });
                     });
                 });

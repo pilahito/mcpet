@@ -6,5 +6,6 @@ pub mod i18n;
 pub mod juegos;
 pub mod mascotas;
 pub mod mcp;
+pub mod menus;
 pub mod modelo;
 pub mod ventana;

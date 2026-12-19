@@ -65,6 +65,16 @@ The floating transparent window is **unverified** on TitanOS/Hyprland
 until tested on the PC. MIT licence; credits in
 [CREDITOS.md](CREDITOS.md).
 
+## 0.7.0: advanced menus and polished interface
+
+Radial menu on right-click over the loose pet (talk, games, emotions,
+pets, connections, weather, settings, panel; submenus, visible 1–8
+shortcuts, smooth opening, auto-close), main menu by sections with
+search (Ctrl+K), quick actions in the bubble, 5 coherent themes,
+M/H/G/C/A/W/E and Esc shortcuts, optional `yad` tray menu (without
+yad: “No reading”). es/en/zh-CN, everything can be switched off; the
+pet stays loose with no tab. Also `mascota-ia accion <key>`.
+
 ## 0.6.0: loose on your screen, no tab
 
 On launch **only the pet** floats transparently on your desktop with

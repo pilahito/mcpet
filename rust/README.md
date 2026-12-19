@@ -15,6 +15,18 @@ aprovechadas, está en [docs/CATALOGO-MASCOTAS.md](docs/CATALOGO-MASCOTAS.md).
 
 ## Qué hace
 
+- **Menús avanzados e interfaz profesional (0.7.0)**: **menú radial**
+  con clic derecho sobre la mascota suelta (hablar, juegos, emociones,
+  mascotas, conexiones, clima, ajustes y panel, con submenús, atajos
+  1–8 visibles, apertura suave y cierre automático a los 9 s),
+  **menú principal por secciones con buscador** (Inicio, Mascota,
+  Emociones, Agente, Juegos, Clima, Conexiones y Ajustes; Ctrl+K),
+  **acciones rápidas en la burbuja**, **5 temas** (oscuro, claro, rosa,
+  violeta y bosque) coherentes en burbuja, menús y panel, atajos
+  M/H/G/C/A/W/E y Esc, y **menú de bandeja opcional** con `yad`
+  (sin yad: «Sin lectura», sin inventar icono). Todo en es/en/zh-CN y
+  desactivable en Ajustes; la mascota sigue suelta sin pestaña y los
+  menús aparecen junto a ella. También `mascota-ia accion <clave>`.
 - **Mascota suelta por la pantalla (0.6.0)**: al abrir **solo se ve
   ella** flotando transparente sobre el escritorio con su burbuja
   pequeña, sin pestaña ni panel visible. Pasea por el borde inferior
