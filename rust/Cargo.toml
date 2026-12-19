@@ -1,6 +1,6 @@
 [package]
 name = "mascota-ia"
-version = "0.8.0"
+version = "0.9.0"
 edition = "2021"
 description = "Mascota de escritorio en Rust para Linux que muestra el estado de agentes IA por MCP (Claude, agy/Antigravity y otros)"
 license = "MIT"

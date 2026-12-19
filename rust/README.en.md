@@ -7,11 +7,11 @@ honest token counter. Own implementation inspired by the idea of
 [McPet](https://github.com/songconmaisaix31-design/mcpet); no code or
 art was copied from it (it has no project licence).
 
-- **Chibi buttons (0.8.0)**: radial menu, bubble, panel and settings
-  buttons are now round and kawaii — a pastel pill per action, an own
-  code-drawn cute face (cat ears, eyes, blush, mouth), top shine and a
-  soft bounce on hover/tap, matching the sprite pets and all 5 themes.
-  Turn «Chibi buttons» off in Settings for normal buttons. es/en/zh-CN.
+- **Kawaii sticker buttons (0.9.0)**: radial menu, bubble, panel and
+  settings use **20 original illustrated anime stickers** with thick
+  white outlines, soft shading, crystal shine, floating shadows, pill
+  labels and elastic bounce, matching all 5 themes. Turn them off in
+  Settings for normal buttons. es/en/zh-CN.
 - **10 chibi sprite pets** with a frame per state and **6 face
   expressions** each, plus 6 vector pets. Size adjustable.
 - **Emotions and life (0.5.0)**: 10 emotions (happy, in love, proud,

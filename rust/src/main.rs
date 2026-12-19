@@ -177,7 +177,7 @@ mod gui {
     use mascota_ia::mascotas::{self, arte, Expresion, Mascota};
     use mascota_ia::conexiones::{self, Conexion};
     use mascota_ia::modelo::{self, Estado};
-    use mascota_ia::chibi::{self, CaraChibi};
+    use mascota_ia::chibi;
     use mascota_ia::menus::{self, Accion};
     use mascota_ia::ventana;
     use serde::{Deserialize, Serialize};
@@ -263,82 +263,38 @@ mod gui {
 
     fn color_chibi(c: [u8; 3]) -> Color32 { Color32::from_rgb(c[0], c[1], c[2]) }
 
-    /// Carita kawaii dibujada en código: orejitas, ojos, colorete,
-    /// boquita y brillo. Icono chibi propio, sin imágenes externas.
-    fn dibujar_cara_chibi(pintor: &egui::Painter, centro: egui::Pos2, r: f32,
-                          estilo: chibi::EstiloChibi, encima: bool) {
-        let borde = color_chibi(estilo.borde);
-        // Orejitas de gatita.
-        for lado in [-1.0_f32, 1.0] {
-            let base = centro + egui::vec2(lado * r * 0.62, -r * 0.72);
-            pintor.add(egui::Shape::convex_polygon(
-                vec![
-                    base + egui::vec2(-r * 0.34, r * 0.30),
-                    base + egui::vec2(lado * r * 0.10, -r * 0.42),
-                    base + egui::vec2(r * 0.38, r * 0.26),
-                ],
-                borde,
-                Stroke::new(1.2_f32, Color32::WHITE),
-            ));
-            pintor.circle_filled(base + egui::vec2(0.0, -r * 0.02), r * 0.16,
-                color_chibi(estilo.mejilla));
-        }
-        // Cara blanca redondita con borde pastel fuerte.
-        pintor.circle_filled(centro, r, Color32::WHITE);
-        pintor.circle_stroke(centro, r, Stroke::new(2.0_f32, borde));
-        // Brillo arriba a la izquierda.
-        pintor.circle_filled(centro + egui::vec2(-r * 0.42, -r * 0.48), r * 0.20,
-            Color32::from_rgba_unmultiplied(255, 255, 255, chibi::brillo(encima, false)));
-        // Colorete.
-        for lado in [-1.0_f32, 1.0] {
-            pintor.circle_filled(centro + egui::vec2(lado * r * 0.58, r * 0.28), r * 0.20,
-                Color32::from_rgba_unmultiplied(estilo.mejilla[0], estilo.mejilla[1], estilo.mejilla[2], 190));
-        }
-        let ojo = color_chibi(estilo.texto);
-        let dy = -r * 0.08;
-        match estilo.cara {
-            CaraChibi::Enamorada => {
-                for lado in [-1.0_f32, 1.0] {
-                    pintor.text(centro + egui::vec2(lado * r * 0.36, dy),
-                        egui::Align2::CENTER_CENTER, "♥",
-                        egui::FontId::proportional(r * 0.72), borde);
-                }
-            }
-            CaraChibi::Dormida => {
-                for lado in [-1.0_f32, 1.0] {
-                    let c = centro + egui::vec2(lado * r * 0.36, dy);
-                    pintor.line_segment([c + egui::vec2(-r * 0.18, 0.0), c + egui::vec2(r * 0.18, 0.0)],
-                        Stroke::new(2.0_f32, ojo));
-                }
-            }
-            CaraChibi::Guino => {
-                pintor.circle_filled(centro + egui::vec2(-r * 0.36, dy), r * 0.13, ojo);
-                let c = centro + egui::vec2(r * 0.36, dy);
-                pintor.line_segment([c + egui::vec2(-r * 0.18, 0.0), c + egui::vec2(r * 0.18, 0.0)],
-                    Stroke::new(2.0_f32, ojo));
-            }
-            _ => {
-                for lado in [-1.0_f32, 1.0] {
-                    let c = centro + egui::vec2(lado * r * 0.36, dy);
-                    pintor.circle_filled(c, r * 0.15, ojo);
-                    pintor.circle_filled(c + egui::vec2(r * 0.05, -r * 0.05), r * 0.05, Color32::WHITE);
-                }
-            }
-        }
-        // Boquita: sonrisa o «o» de sorpresa.
-        if estilo.cara == CaraChibi::Sorprendida {
-            pintor.circle_stroke(centro + egui::vec2(0.0, r * 0.38), r * 0.14,
-                Stroke::new(1.8_f32, ojo));
-        } else {
-            let puntos: Vec<egui::Pos2> = (0..=8).map(|i| {
-                let a = std::f32::consts::PI * (0.15 + 0.7 * i as f32 / 8.0);
-                centro + egui::vec2(a.cos() * r * 0.30, r * 0.18 + a.sin() * r * 0.24)
-            }).collect();
-            pintor.add(egui::Shape::line(puntos, Stroke::new(1.8_f32, ojo)));
+    /// Textura de un sticker kawaii, decodificada una sola vez por clave.
+    fn textura_icono_kawaii(ctx: &egui::Context, clave: &str) -> Option<egui::TextureHandle> {
+        use std::collections::HashMap;
+        use std::sync::{Mutex, OnceLock};
+        static CACHE: OnceLock<Mutex<HashMap<String, egui::TextureHandle>>> = OnceLock::new();
+        let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+        if let Some(t) = cache.lock().ok()?.get(clave) { return Some(t.clone()); }
+        let png = chibi::icono_png(clave)?;
+        let img = image::load_from_memory(png).ok()?.to_rgba8();
+        let color = egui::ColorImage::from_rgba_unmultiplied(
+            [img.width() as usize, img.height() as usize], img.as_raw());
+        let textura = ctx.load_texture(format!("kawaii-{clave}"), color, egui::TextureOptions::LINEAR);
+        cache.lock().ok()?.insert(clave.to_string(), textura.clone());
+        Some(textura)
+    }
+
+    /// Dibuja un sticker flotante con sombra suave y escala elástica.
+    fn dibujar_sticker_kawaii(pintor: &egui::Painter, ctx: &egui::Context,
+                              clave: &str, centro: egui::Pos2, lado: f32) {
+        if let Some(textura) = textura_icono_kawaii(ctx, clave) {
+            let destino = egui::Rect::from_center_size(centro, egui::vec2(lado, lado));
+            pintor.image(textura.id(), destino.translate(egui::vec2(0.0, lado * 0.055)),
+                egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                Color32::from_rgba_unmultiplied(25, 12, 45, 72));
+            pintor.image(textura.id(), destino,
+                egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                Color32::WHITE);
         }
     }
 
-    /// Botón pastilla chibi: pastel, redondito, carita, brillo y
+
+    /// Botón sticker kawaii: ilustración detallada, pastilla, brillo y
     /// rebote suave al pasar/tocar. Si `chibi_activo` es false,
     /// botón normal de siempre.
     fn boton_chibi(ui: &mut egui::Ui, texto: &str, clave: &str, activo: bool,
@@ -355,9 +311,9 @@ mod gui {
         let ancho_texto = ui.painter()
             .layout_no_wrap(texto.to_owned(), fuente.clone(), color_chibi(estilo.texto))
             .size().x;
-        let ancho = (ancho_texto + 62.0).min(ui.available_width().max(72.0));
+        let ancho = (ancho_texto + 78.0).min(ui.available_width().max(72.0));
         let (rect, resp) = ui.allocate_exact_size(
-            egui::vec2(ancho, 38.0), egui::Sense::click());
+            egui::vec2(ancho, 50.0), egui::Sense::click());
         let encima = resp.hovered();
         let pulsado = resp.is_pointer_button_down_on();
         if encima {
@@ -389,10 +345,10 @@ mod gui {
             egui::vec2((dibujo.width() * 0.42).max(18.0), 7.0));
         pintor.rect_filled(brillo, Rounding::same(4.0),
             Color32::from_rgba_unmultiplied(255, 255, 255, chibi::brillo(encima, pulsado)));
-        // Carita a la izquierda y texto.
-        dibujar_cara_chibi(pintor,
-            egui::pos2(dibujo.left() + 20.0, dibujo.center().y), 13.0, estilo, encima);
-        pintor.text(egui::pos2(dibujo.left() + 40.0, dibujo.center().y),
+        // Sticker kawaii ilustrado a la izquierda y etiqueta en pastilla.
+        dibujar_sticker_kawaii(pintor, ui.ctx(), clave,
+            egui::pos2(dibujo.left() + 27.0, dibujo.center().y - 2.0), 52.0 * escala);
+        pintor.text(egui::pos2(dibujo.left() + 56.0, dibujo.center().y),
             egui::Align2::LEFT_CENTER, texto, fuente, color_chibi(estilo.texto));
         if activo {
             pintor.text(egui::pos2(dibujo.right() - 12.0, dibujo.center().y),
@@ -402,28 +358,28 @@ mod gui {
         resp
     }
 
-    /// Botón redondo chibi para ✕ / ▢ de la burbuja y el panel.
+    /// Botón sticker kawaii para ✕ / ▢ de la burbuja y el panel.
     fn boton_redondo_chibi(ui: &mut egui::Ui, simbolo: &str, clave: &str,
                            chibi_activo: bool, tiempo: f64) -> egui::Response {
         if !chibi_activo {
             return ui.button(simbolo);
         }
         let estilo = chibi::estilo_para(clave);
-        let (rect, resp) = ui.allocate_exact_size(egui::vec2(36.0, 36.0), egui::Sense::click());
+        let (rect, resp) = ui.allocate_exact_size(egui::vec2(46.0, 46.0), egui::Sense::click());
         let encima = resp.hovered();
         let pulsado = resp.is_pointer_button_down_on();
         if encima {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
             ui.ctx().request_repaint();
         }
-        let r = 16.0 * chibi::rebote(tiempo, encima, pulsado);
+        let r = 21.0 * chibi::rebote(tiempo, encima, pulsado);
         let centro = rect.center() + egui::vec2(0.0, chibi::salto(tiempo, encima, pulsado));
         let pintor = ui.painter();
-        pintor.circle_filled(centro + egui::vec2(0.0, 2.5), r,
-            Color32::from_rgba_unmultiplied(30, 20, 50, 70));
-        dibujar_cara_chibi(pintor, centro, r, estilo, encima);
-        pintor.text(centro + egui::vec2(0.0, r * 0.62), egui::Align2::CENTER_CENTER,
-            simbolo, egui::FontId::proportional(11.0), color_chibi(estilo.borde));
+        dibujar_sticker_kawaii(pintor, ui.ctx(), clave, centro, r * 2.15);
+        if clave != "cerrar" && clave != "panel" {
+            pintor.text(centro + egui::vec2(0.0, r * 0.78), egui::Align2::CENTER_CENTER,
+                simbolo, egui::FontId::proportional(10.0), color_chibi(estilo.borde));
+        }
         resp
     }
 
@@ -1229,18 +1185,22 @@ mod gui {
                     if self.radial_abierto && self.ajustes.menus_avanzados {
                         let progreso = menus::apertura(self.radial_desde.elapsed().as_secs_f64());
                         let centro = rect.center();
-                        let radio = 122.0 * progreso;
+                        let radio = 140.0 * progreso;
                         let pintor = ui.painter().clone();
                         let chibi_activo = self.ajustes.botones_chibi;
                         if chibi_activo {
-                            // Centro chibi: carita rosa con orejitas.
-                            let estilo_centro = chibi::estilo_para("emociones");
-                            pintor.circle_filled(centro + egui::vec2(0.0, 3.0), 46.0 * progreso,
-                                Color32::from_rgba_unmultiplied(30, 20, 50, 80));
-                            dibujar_cara_chibi(&pintor, centro, 44.0 * progreso, estilo_centro, false);
-                            pintor.text(centro + egui::vec2(0.0, 30.0 * progreso), egui::Align2::CENTER_CENTER,
+                            // Centro: sticker kawaii de emociones y etiqueta.
+                            dibujar_sticker_kawaii(&pintor, ui.ctx(), "emociones",
+                                centro + egui::vec2(0.0, -8.0), 92.0 * progreso);
+                            let etiqueta = egui::Rect::from_center_size(
+                                centro + egui::vec2(0.0, 42.0 * progreso), egui::vec2(104.0, 22.0));
+                            pintor.rect_filled(etiqueta, Rounding::same(11.0),
+                                Color32::from_rgba_unmultiplied(255, 241, 248, 238));
+                            pintor.rect_stroke(etiqueta, Rounding::same(11.0),
+                                Stroke::new(1.6_f32, Color32::from_rgb(236, 72, 153)));
+                            pintor.text(etiqueta.center(), egui::Align2::CENTER_CENTER,
                                 t(idioma, "menu_principal"), egui::FontId::proportional(11.0),
-                                color_chibi(estilo_centro.texto));
+                                Color32::from_rgb(88, 38, 74));
                         } else {
                             pintor.circle_filled(centro, 46.0 * progreso,
                                 Color32::from_rgba_unmultiplied(tema.fondo[0], tema.fondo[1], tema.fondo[2], 220));
@@ -1252,11 +1212,11 @@ mod gui {
                         }
                         for (i, entrada) in menus::RADIAL.iter().enumerate() {
                             let [x, y] = menus::posicion_radial(i, menus::RADIAL.len(), [centro.x, centro.y], radio);
-                            let boton = egui::Rect::from_center_size(egui::pos2(x, y), egui::vec2(72.0, 72.0));
+                            let boton = egui::Rect::from_center_size(egui::pos2(x, y), egui::vec2(96.0, 104.0));
                             let resp = ui.interact(boton, ui.id().with(("radial", i)), egui::Sense::click());
                             if chibi_activo {
-                                // Botón chibi: pastel, orejitas, carita,
-                                // brillo y rebote suave desfasado por botón.
+                                // Sticker kawaii ilustrado flotante, con
+                                // etiqueta en pastilla y atajo.
                                 let estilo = chibi::estilo_para(entrada.accion.clave());
                                 let encima = resp.hovered();
                                 let pulsado = resp.is_pointer_button_down_on();
@@ -1265,44 +1225,29 @@ mod gui {
                                     ui.ctx().request_repaint();
                                 }
                                 let fase = tiempo + i as f64 * 0.14;
-                                let r_boton = 33.0 * progreso.max(0.2)
-                                    * chibi::rebote(fase, encima, pulsado);
-                                let c = boton.center()
-                                    + egui::vec2(0.0, chibi::salto(fase, encima, pulsado));
-                                pintor.circle_filled(c + egui::vec2(0.0, 3.0), r_boton,
-                                    Color32::from_rgba_unmultiplied(30, 20, 50, 80));
-                                let fondo_boton = if encima {
-                                    chibi::aclarar(estilo.pastel, 0.30)
-                                } else {
-                                    estilo.pastel
-                                };
-                                pintor.circle_filled(c, r_boton, color_chibi(fondo_boton));
-                                pintor.circle_stroke(c, r_boton,
-                                    Stroke::new(if encima { 3.2_f32 } else { 2.2_f32 },
-                                        color_chibi(estilo.borde)));
-                                pintor.circle_stroke(c, r_boton - 3.0,
-                                    Stroke::new(1.4_f32, Color32::WHITE));
-                                dibujar_cara_chibi(&pintor,
-                                    c + egui::vec2(0.0, -r_boton * 0.34),
-                                    r_boton * 0.42, estilo, encima);
-                                pintor.text(c + egui::vec2(r_boton * 0.52, -r_boton * 0.62),
-                                    egui::Align2::CENTER_CENTER, entrada.icono,
-                                    egui::FontId::proportional(15.0), color_chibi(estilo.texto));
-                                pintor.text(c + egui::vec2(0.0, r_boton * 0.34),
-                                    egui::Align2::CENTER_CENTER,
-                                    t(idioma, entrada.accion.clave()),
-                                    egui::FontId::proportional(
-                                        if t(idioma, entrada.accion.clave()).chars().count() > 8 { 9.0 } else { 11.0 }),
+                                let escala = progreso.max(0.2) * chibi::rebote(fase, encima, pulsado);
+                                let c = boton.center() + egui::vec2(0.0, -12.0 + chibi::salto(fase, encima, pulsado));
+                                dibujar_sticker_kawaii(&pintor, ui.ctx(), entrada.accion.clave(), c, 82.0 * escala);
+                                let nombre = t(idioma, entrada.accion.clave());
+                                let ancho_etiqueta = (nombre.chars().count() as f32 * 7.2 + 24.0).clamp(58.0, 104.0);
+                                let etiqueta = egui::Rect::from_center_size(
+                                    boton.center() + egui::vec2(0.0, 39.0), egui::vec2(ancho_etiqueta, 21.0));
+                                pintor.rect_filled(etiqueta.translate(egui::vec2(0.0, 2.0)), Rounding::same(10.5),
+                                    Color32::from_rgba_unmultiplied(25, 12, 45, 80));
+                                pintor.rect_filled(etiqueta, Rounding::same(10.5),
+                                    Color32::from_rgba_unmultiplied(255, 251, 253, 242));
+                                pintor.rect_stroke(etiqueta, Rounding::same(10.5),
+                                    Stroke::new(if encima { 2.4_f32 } else { 1.6_f32 }, color_chibi(estilo.borde)));
+                                pintor.text(etiqueta.center(), egui::Align2::CENTER_CENTER, nombre,
+                                    egui::FontId::proportional(if nombre.chars().count() > 8 { 10.0 } else { 11.5 }),
                                     color_chibi(estilo.texto));
-                                // Atajo en pastillita blanca.
                                 let pastilla = egui::Rect::from_center_size(
-                                    c + egui::vec2(0.0, r_boton * 0.72), egui::vec2(18.0, 14.0));
-                                pintor.rect_filled(pastilla, Rounding::same(7.0), Color32::WHITE);
-                                pintor.rect_stroke(pastilla, Rounding::same(7.0),
-                                    Stroke::new(1.2_f32, color_chibi(estilo.borde)));
+                                    c + egui::vec2(34.0 * escala, -34.0 * escala), egui::vec2(19.0, 19.0));
+                                pintor.circle_filled(pastilla.center(), 9.5, Color32::WHITE);
+                                pintor.circle_stroke(pastilla.center(), 9.5,
+                                    Stroke::new(1.5_f32, color_chibi(estilo.borde)));
                                 pintor.text(pastilla.center(), egui::Align2::CENTER_CENTER,
-                                    entrada.atajo, egui::FontId::proportional(9.5),
-                                    color_chibi(estilo.texto));
+                                    entrada.atajo, egui::FontId::proportional(10.0), color_chibi(estilo.texto));
                             } else {
                                 let r_boton = if resp.hovered() { 34.0 } else { 29.0 } * progreso.max(0.2);
                                 pintor.circle_filled(boton.center(), r_boton, tarjeta);

@@ -14,6 +14,12 @@ URL y licencia.
 | image 0.25 (image-rs) | Decodificar los PNG sprite incrustados | MIT OR Apache-2.0 |
 | serde / serde_json | Estado y ajustes en JSON, mensajes MCP | MIT OR Apache-2.0 |
 
+## Iconos kawaii sticker
+
+Los 20 iconos de `assets/iconos-kawaii/` son arte propio generado para
+MascotaIA 0.9.0: stickers anime ilustrados por acción, recortados con
+fondo transparente. No proceden de McPet ni de personajes con derechos.
+
 ## Arte sprite chibi
 
 Las mascotas Sirvienta Azul, Robotita, Gatita, Zorrita, Dragonita,

@@ -1,5 +1,2 @@
 /target
 *.zip
-target/
-*.env
-gemini-api-key.env

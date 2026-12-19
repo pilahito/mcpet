@@ -15,14 +15,13 @@ aprovechadas, está en [docs/CATALOGO-MASCOTAS.md](docs/CATALOGO-MASCOTAS.md).
 
 ## Qué hace
 
-- **Botones chibi (0.8.0)**: los botones del **menú radial**, la
-  **burbuja**, el **panel** y **Ajustes** son ahora **redonditos y
-  kawaii**: pastilla pastel de un color por acción, **carita propia
-  dibujada en código** (orejitas de gatita, ojos, colorete, boquita),
-  **brillo** superior y **rebote suave** al pasar el ratón o tocar,
-  coherentes con las mascotas sprite y con los 5 temas. En Ajustes,
-  «Botones chibi» lo desactiva y vuelven los botones normales.
-  es/en/zh-CN.
+- **Botones kawaii sticker (0.9.0)**: el **menú radial**, la **burbuja**,
+  el **panel** y **Ajustes** usan **20 stickers anime ilustrados propios**
+  (hablar, juegos, emociones, mascotas, conexiones, clima, ajustes, panel
+  y demás acciones), con contorno blanco grueso, sombreado suave, brillo
+  cristal, sombra flotante, etiqueta en pastilla y rebote elástico al
+  pasar/tocar, coherentes con los 5 temas. En Ajustes se desactivan y
+  vuelven los botones normales. es/en/zh-CN.
 - **Menús avanzados e interfaz profesional (0.7.0)**: **menú radial**
   con clic derecho sobre la mascota suelta (hablar, juegos, emociones,
   mascotas, conexiones, clima, ajustes y panel, con submenús, atajos

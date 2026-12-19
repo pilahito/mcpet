@@ -1,7 +1,7 @@
-//! Botones chibi (0.8.0): estilo kawaii propio para menú radial,
-//! burbuja, panel y ajustes. Redonditos, pastel, con carita, brillo y
-//! rebote suave al pasar el ratón o tocar, coherente con las mascotas
-//! sprite. Lógica pura y comprobable; el dibujo vive en `main.rs`.
+//! Botones kawaii sticker (0.9.0): iconos ilustrados propios para menú radial,
+//! burbuja, panel y ajustes. Cada acción es un sticker anime brillante
+//! con contorno blanco, sombreado, brillo cristal y rebote elástico.
+//! Arte propio generado para MascotaIA; el dibujo vive en `main.rs`.
 //! Desactivable en Ajustes («Botones chibi») para volver a los normales.
 
 /// Carita que lleva el botón según su acción.
@@ -128,6 +128,34 @@ pub fn aclarar(color: [u8; 3], cantidad: f32) -> [u8; 3] {
     color.map(|v| (v as f32 + (255.0 - v as f32) * c).round() as u8)
 }
 
+
+/// PNG del sticker kawaii ilustrado de una acción, incrustado en el
+/// binario. Arte propio generado para MascotaIA (ver CREDITOS.md).
+pub fn icono_png(clave: &str) -> Option<&'static [u8]> {
+    Some(match clave {
+        "hablar" => include_bytes!("../assets/iconos-kawaii/hablar.png"),
+        "juegos" => include_bytes!("../assets/iconos-kawaii/juegos.png"),
+        "emociones" => include_bytes!("../assets/iconos-kawaii/emociones.png"),
+        "mascotas" | "mascota" => include_bytes!("../assets/iconos-kawaii/mascotas.png"),
+        "conexiones" => include_bytes!("../assets/iconos-kawaii/conexiones.png"),
+        "clima" => include_bytes!("../assets/iconos-kawaii/clima.png"),
+        "ajustes" => include_bytes!("../assets/iconos-kawaii/ajustes.png"),
+        "panel" => include_bytes!("../assets/iconos-kawaii/panel.png"),
+        "tetris" => include_bytes!("../assets/iconos-kawaii/tetris.png"),
+        "pong" => include_bytes!("../assets/iconos-kawaii/pong.png"),
+        "pomodoro" => include_bytes!("../assets/iconos-kawaii/pomodoro.png"),
+        "recordatorios" => include_bytes!("../assets/iconos-kawaii/recordatorios.png"),
+        "actualizacion" | "actualizar" => include_bytes!("../assets/iconos-kawaii/actualizacion.png"),
+        "click_through_corto" | "click-through" => include_bytes!("../assets/iconos-kawaii/click_through_corto.png"),
+        "paseo" => include_bytes!("../assets/iconos-kawaii/paseo.png"),
+        "tema" | "tema_oscuro" | "tema_claro" | "tema_rosa" | "tema_violeta" | "tema_bosque" => include_bytes!("../assets/iconos-kawaii/tema.png"),
+        "cerrar" => include_bytes!("../assets/iconos-kawaii/cerrar.png"),
+        "inicio" => include_bytes!("../assets/iconos-kawaii/inicio.png"),
+        "agente" => include_bytes!("../assets/iconos-kawaii/agente.png"),
+        _ => include_bytes!("../assets/iconos-kawaii/magia.png"),
+    })
+}
+
 #[cfg(test)]
 mod pruebas {
     use super::*;
@@ -151,6 +179,15 @@ mod pruebas {
         assert_eq!(estilo_para("emociones").cara, CaraChibi::Enamorada);
         assert_eq!(estilo_para("no-existe").cara, CaraChibi::Feliz);
         assert_ne!(estilo_para("tema_rosa").pastel, estilo_para("tema_bosque").pastel);
+    }
+
+    #[test]
+    fn stickers_kawaii_ilustrados_para_cada_accion() {
+        for clave in ["hablar","juegos","emociones","mascotas","conexiones","clima","ajustes","panel","tetris","pong","pomodoro","recordatorios","actualizacion","click_through_corto","paseo","tema","cerrar","inicio","agente"] {
+            let png = icono_png(clave).expect(clave);
+            assert!(png.len() > 40_000, "{clave} demasiado pequeño para un sticker detallado");
+            assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n", "{clave} no es PNG");
+        }
     }
 
     #[test]
