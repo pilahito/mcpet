@@ -7,3 +7,4 @@ pub mod juegos;
 pub mod mascotas;
 pub mod mcp;
 pub mod modelo;
+pub mod ventana;

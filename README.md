@@ -20,7 +20,11 @@ En `rust/` está **MascotaIA**, una implementación propia en Rust:
   transparente si el compositor lo permite, sin bordes y arrastrable.
 - **Español (es-ES), English y 中文 (zh-CN) completos**, con detección
   del idioma del sistema y selector guardado.
-- **10 mascotas sprite chibi reales** (MascotaIA 0.5.0) con un frame por
+- **Suelta por la pantalla, sin pestaña (0.6.0)**: al abrir solo se ve
+  la mascota flotando con su burbuja pequeña; el panel solo aparece con
+  clic derecho o botón ▢ y al cerrarlo queda solo ella. Pasea por las
+  esquinas y tiene click-through opcional (F8 / `mascota-ia interactuar`).
+- **10 mascotas sprite chibi reales** (MascotaIA 0.6.0) con un frame por
   estado: Sirvienta Azul, Robotita, Gatita, Zorrita, Dragonita,
   Fantasmita, Conejita, Brujita, Pirata y Astronauta, arte propio
   generado para el proyecto, selector con vista previa y tamaño

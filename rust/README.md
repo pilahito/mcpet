@@ -15,9 +15,17 @@ aprovechadas, está en [docs/CATALOGO-MASCOTAS.md](docs/CATALOGO-MASCOTAS.md).
 
 ## Qué hace
 
-- Ventana mascota siempre visible, transparente si el compositor lo
-  permite, sin bordes y arrastrable; clic para cambiar su expresión de cara,
-  botón ▢ para el panel, clic derecho para cambiar de mascota o cerrar.
+- **Mascota suelta por la pantalla (0.6.0)**: al abrir **solo se ve
+  ella** flotando transparente sobre el escritorio con su burbuja
+  pequeña, sin pestaña ni panel visible. Pasea por el borde inferior
+  de esquina a esquina en reposo (donde la dejas arrastrando se queda
+  un minuto). El panel de ajustes/conexiones/juegos solo aparece con
+  **clic derecho o el botón ▢** discreto de la burbuja, la ventana
+  crece para enseñarlo y al cerrarlo se encoge dejando solo la
+  mascota. **Click-through opcional**: actívalo en el panel, con F8
+  o desde el clic derecho y la mascota deja de estorbar a los clics;
+  para volver a tocarla, atajo de Hyprland con
+  `mascota-ia interactuar` (abajo). Clic para cambiar su expresión.
 - **10 mascotas sprite chibi reales** con un frame por estado
   (reposo, trabajando, esperando, error y terminado): **Sirvienta
   Azul** con bandeja, **Robotita**, **Gatita**, **Zorrita**,
@@ -117,11 +125,19 @@ windowrulev2 = float, class:^(mascota-ia)$
 windowrulev2 = pin, class:^(mascota-ia)$
 windowrulev2 = noborder, class:^(mascota-ia)$
 windowrulev2 = noshadow, class:^(mascota-ia)$
+windowrulev2 = noblur, class:^(mascota-ia)$
+windowrulev2 = opacity 1 override 1 override, class:^(mascota-ia)$
+# Atajo para alternar el click-through y poder tocarla otra vez:
+bind = SUPER, F8, exec, mascota-ia interactuar
 ```
 
 `pin` la mantiene visible en todos los escritorios. La transparencia
 depende del compositor y de que la ventana se cree con alfa, como hace
-MascotaIA.
+MascotaIA. En Wayland la app no puede imponer su posición: el paseo
+por la pantalla y el click-through quedan **«Sin verificar»** en
+Hyprland hasta probarlos en TitanOS; si Hyprland ignora la posición,
+la mascota se queda donde la dejes y sigue paseando dentro de su
+ventana transparente.
 
 ## Estado honesto
 
@@ -129,10 +145,13 @@ MascotaIA.
   compilación (`cargo test`).
 - La ventana en TitanOS/Hyprland está **«Sin verificar»** hasta probarla
   en el PC: transparencia, siempre visible, arrastre y avisos.
-  Prueba exacta: `cargo run --release`, comprobar que la mascota flota
-  sin fondo, arrastrarla, `mascota-ia avisar claude trabajando "Prueba"`
-  en otra terminal y ver la burbuja cambiar; luego conectar Claude o
-  agy por MCP y pedirle que avise con `mascota_estado`.
+  Prueba exacta: `cargo run --release` y comprobar que **solo se ve
+  la mascota suelta** sin pestaña ni panel, que flota sin fondo y se
+  arrastra; clic derecho → Abrir panel, cerrarlo y ver que queda solo
+  ella; activar click-through y comprobar que los clics la atraviesan,
+  luego `SUPER+F8` (o `mascota-ia interactuar`) para tocarla otra vez;
+  `mascota-ia avisar claude trabajando "Prueba"` en otra terminal y ver
+  la burbuja cambiar; conectar Claude o agy por MCP.
 
 ## Licencia y créditos
 

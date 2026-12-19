@@ -1,6 +1,10 @@
 //! MascotaIA: mascota de escritorio en Rust para Linux/TitanOS.
-//! Modos: (sin argumentos) ventana mascota · `mcp` servidor MCP stdio ·
-//! `avisar <agente> <estado> [mensaje]` · `doctor` comprobación honesta.
+//! Al abrir solo se ve la mascota suelta flotando por la pantalla,
+//! sin pestaña ni panel; el panel aparece con clic derecho o el
+//! botón ▢ y al cerrarlo queda solo ella (0.6.0).
+//! Modos: (sin argumentos) mascota suelta · `mcp` servidor MCP stdio ·
+//! `avisar <agente> <estado> [mensaje]` · `doctor` comprobación honesta ·
+//! `interactuar` alterna el click-through (atajo de Hyprland).
 
 use mascota_ia::conexiones;
 use mascota_ia::modelo::{self, Estado, EstadoAgente};
@@ -17,6 +21,7 @@ fn main() {
         Some("avisar") => avisar(&args[1..]),
         Some("doctor") => doctor(),
         Some("conexiones") => conexiones_cli(),
+        Some("interactuar") => interactuar_cli(),
         Some("--help") | Some("-h") | Some("ayuda") => ayuda(),
         Some(otro) => {
             eprintln!("Modo desconocido: {otro}\n");
@@ -29,7 +34,7 @@ fn main() {
 
 fn ayuda() {
     println!(
-        "MascotaIA {}\n\nUso:\n  mascota-ia                 Abre la mascota de escritorio\n  mascota-ia mcp             Servidor MCP por stdio (Claude, agy, otros)\n  mascota-ia avisar <agente> <estado> [mensaje]\n                             agentes: claude agy codex gemini cursor opencode otro\n                             estados: trabajando esperando error reposo terminado\n  mascota-ia doctor          Comprueba estado, rutas y agentes conocidos\n  mascota-ia conexiones      Detecta sesiones locales y MCP sin leer secretos",
+        "MascotaIA {}\n\nUso:\n  mascota-ia                 Abre la mascota de escritorio\n  mascota-ia mcp             Servidor MCP por stdio (Claude, agy, otros)\n  mascota-ia avisar <agente> <estado> [mensaje]\n                             agentes: claude agy codex gemini cursor opencode otro\n                             estados: trabajando esperando error reposo terminado\n  mascota-ia doctor          Comprueba estado, rutas y agentes conocidos\n  mascota-ia conexiones      Detecta sesiones locales y MCP sin leer secretos\n  mascota-ia interactuar     Alterna click-through (para atajo de Hyprland, p. ej. SUPER+F8)",
         env!("CARGO_PKG_VERSION")
     );
 }
@@ -89,7 +94,15 @@ fn doctor() {
         println!("Conexión {}: {}", c.nombre, c.estado_es());
     }
     println!("Clave API de Gemini guardada en MascotaIA: {}", if conexiones::clave_gemini_guardada() { "sí, solo en este PC (no se muestra)" } else { "Sin lectura" });
-    println!("Ventana siempre visible y transparencia: Sin verificar hasta probarla en TitanOS/Hyprland.");
+    println!("Mascota suelta sin pestaña, siempre visible, transparencia, paseo por la pantalla y click-through: Sin verificar hasta probarla en TitanOS/Hyprland (reglas en el README).");
+}
+
+fn interactuar_cli() {
+    match mascota_ia::ventana::alternar_interactuar() {
+        Ok(true) => println!("MascotaIA: ya puedes tocar la mascota (click-through desactivado)."),
+        Ok(false) => println!("MascotaIA: click-through activado; la mascota no estorba. Repite el atajo para tocarla."),
+        Err(e) => { eprintln!("No se pudo alternar: {e}"); std::process::exit(1); }
+    }
 }
 
 fn conexiones_cli() {
@@ -117,11 +130,14 @@ fn ventana() {
     let opciones = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("MascotaIA")
-            .with_inner_size([380.0, 620.0])
-            .with_min_inner_size([300.0, 420.0])
+            // Al abrir, solo la mascota suelta y su burbuja pequeña:
+            // nada de pestaña ni panel visible.
+            .with_inner_size(mascota_ia::ventana::tamano_ventana(false, 240.0))
+            .with_min_inner_size([280.0, 320.0])
             .with_transparent(true)
             .with_decorations(false)
             .with_always_on_top()
+            .with_mouse_passthrough(false)
             .with_resizable(true),
         ..Default::default()
     };
@@ -146,6 +162,7 @@ mod gui {
     use mascota_ia::mascotas::{self, arte, Expresion, Mascota};
     use mascota_ia::conexiones::{self, Conexion};
     use mascota_ia::modelo::{self, Estado};
+    use mascota_ia::ventana;
     use serde::{Deserialize, Serialize};
     use std::path::PathBuf;
     use std::time::SystemTime;
@@ -154,7 +171,10 @@ mod gui {
     struct Ajustes {
         mascota: String,
         idioma: String,
+        #[serde(default)]
         panel_abierto: bool,
+        #[serde(default)]
+        click_through: bool,
         #[serde(default = "tamano_defecto")]
         tamano: f32,
         #[serde(default = "verdadero")]
@@ -196,7 +216,7 @@ mod gui {
     }
     impl Default for Ajustes {
         fn default() -> Self {
-            Self { mascota: "sirvienta-azul".into(), idioma: Idioma::del_sistema().clave().into(), panel_abierto: true, tamano: tamano_defecto(), simbolos: true, frases: true, sonidos: false, vida: true, paseo: true, rendimiento: false, varias_mascotas: false, temporada: true, mejor_tetris: 0, victorias_pong: 0, clima_activo: false, ciudad: String::new(), latitud: String::new(), longitud: String::new(), cumpleanos: String::new(), cuenta_atras: String::new() }
+            Self { mascota: "sirvienta-azul".into(), idioma: Idioma::del_sistema().clave().into(), panel_abierto: false, click_through: false, tamano: tamano_defecto(), simbolos: true, frases: true, sonidos: false, vida: true, paseo: true, rendimiento: false, varias_mascotas: false, temporada: true, mejor_tetris: 0, victorias_pong: 0, clima_activo: false, ciudad: String::new(), latitud: String::new(), longitud: String::new(), cumpleanos: String::new(), cuenta_atras: String::new() }
         }
     }
     fn ruta_ajustes() -> PathBuf {
@@ -246,6 +266,11 @@ mod gui {
         lectura_clima: LecturaClima,
         canal_clima: Option<std::sync::mpsc::Receiver<Result<LecturaClima, String>>>,
         aviso_clima: Option<String>,
+        /// Modo de ventana ya aplicado (panel o suelta) para redimensionar.
+        ventana_con_panel: Option<bool>,
+        click_through_aplicado: Option<bool>,
+        paseo_pausa_hasta: Option<std::time::Instant>,
+        ultimo_paseo: std::time::Instant,
     }
 
     impl App {
@@ -255,6 +280,10 @@ mod gui {
                 .and_then(|s| serde_json::from_str(&s).ok())
                 .unwrap_or_default();
             let (mejor_tetris, victorias_pong) = (ajustes.mejor_tetris, ajustes.victorias_pong);
+            // Al abrir siempre solo la mascota suelta, aunque la vez
+            // anterior se cerrara con el panel abierto.
+            let mut ajustes = ajustes;
+            ajustes.panel_abierto = false;
             Self {
                 estado: Estado::cargar(),
                 ajustes,
@@ -287,6 +316,10 @@ mod gui {
                 lectura_clima: LecturaClima::default(),
                 canal_clima: None,
                 aviso_clima: None,
+                ventana_con_panel: None,
+                click_through_aplicado: None,
+                paseo_pausa_hasta: None,
+                ultimo_paseo: std::time::Instant::now(),
             }
         }
         fn idioma(&self) -> Idioma {
@@ -402,6 +435,49 @@ mod gui {
         fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
             self.recargar_si_cambio();
             self.comprobar_recordatorios();
+            // Modo mascota suelta o con panel: la ventana crece al
+            // abrir el panel y se encoge al cerrarlo, dejando solo
+            // la mascota flotando por la pantalla.
+            if self.ventana_con_panel != Some(self.ajustes.panel_abierto) {
+                self.ventana_con_panel = Some(self.ajustes.panel_abierto);
+                let [ancho, alto] = ventana::tamano_ventana(self.ajustes.panel_abierto, self.ajustes.tamano);
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(ancho, alto)));
+            }
+            // Click-through opcional: ajuste, tecla F8 dentro de la
+            // app, o bandera externa (`mascota-ia interactuar`, para
+            // el atajo de Hyprland, porque con click-through la
+            // ventana no recibe teclas).
+            if ctx.input(|i| i.key_pressed(egui::Key::F8)) {
+                self.ajustes.click_through = !self.ajustes.click_through;
+                let _ = ventana::fijar_interactuar(!self.ajustes.click_through);
+                self.guardar_ajustes();
+            }
+            let click_through = self.ajustes.click_through && !ventana::interactuar_activado();
+            if self.click_through_aplicado != Some(click_through) {
+                self.click_through_aplicado = Some(click_through);
+                ctx.send_viewport_cmd(egui::ViewportCommand::MousePassthrough(click_through));
+            }
+            // Paseo por la pantalla: mueve la ventana por el borde
+            // inferior de esquina a esquina cuando está en reposo,
+            // sin panel y sin que David la esté arrastrando. En
+            // Wayland el compositor puede ignorar la posición:
+            // «Sin verificar» en Hyprland (regla pin en el README).
+            if self.ajustes.paseo && !self.ajustes.panel_abierto && !self.arrastrando
+                && self.estado.estado == mascota_ia::modelo::EstadoAgente::Reposo
+                && self.paseo_pausa_hasta.map(|h| std::time::Instant::now() >= h).unwrap_or(true)
+                && self.ultimo_paseo.elapsed().as_millis() > 600
+            {
+                self.ultimo_paseo = std::time::Instant::now();
+                if let Some(monitor) = ctx.input(|i| i.viewport().monitor_size) {
+                    let ventana_tam = ventana::tamano_ventana(false, self.ajustes.tamano);
+                    let [x, y] = ventana::posicion_paseo(
+                        self.inicio.elapsed().as_secs_f64(),
+                        [monitor.x, monitor.y],
+                        ventana_tam,
+                    );
+                    ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(x, y)));
+                }
+            }
             let espera = if self.ajustes.rendimiento && self.juego.is_none()
                 && self.estado.estado == mascota_ia::modelo::EstadoAgente::Reposo { 600 } else { 120 };
             ctx.request_repaint_after(std::time::Duration::from_millis(espera));
@@ -509,9 +585,10 @@ mod gui {
                             // Primer plano de cara según estado/expresión.
                             ui.horizontal(|ui| {
                                 if let Some(cara) = &cara_burbuja {
+                                    let lado_cara = if self.ajustes.panel_abierto { 64.0 } else { 40.0 };
                                     ui.image(egui::load::SizedTexture::new(
                                         cara.id(),
-                                        egui::vec2(64.0, 64.0),
+                                        egui::vec2(lado_cara, lado_cara),
                                     ));
                                 } else {
                                     let (r, _) = ui.allocate_exact_size(
@@ -526,7 +603,7 @@ mod gui {
                                             .strong()
                                             .size(14.0),
                                     );
-                                    if self.ajustes.frases {
+                                    if self.ajustes.frases && self.ajustes.panel_abierto {
                                         ui.label(
                                             RichText::new(emocion.frase_idioma(idioma, (tiempo as usize) / 8))
                                                 .color(tenue)
@@ -556,7 +633,7 @@ mod gui {
                                     }
                                 });
                             });
-                            if !self.estado.tarea.is_empty() {
+                            if self.ajustes.panel_abierto && !self.estado.tarea.is_empty() {
                                 ui.label(RichText::new(&self.estado.tarea).color(tenue).size(12.0));
                             }
                             let mensaje = if self.estado.mensaje.is_empty() {
@@ -565,6 +642,7 @@ mod gui {
                                 self.estado.mensaje.clone()
                             };
                             ui.label(RichText::new(mensaje).size(14.0));
+                            if self.ajustes.panel_abierto {
                             ui.label(
                                 RichText::new(format!(
                                     "{} · {}",
@@ -574,6 +652,7 @@ mod gui {
                                 .color(tenue)
                                 .size(11.0),
                             );
+                            }
                             if let Some(aviso) = &self.aviso_recordatorio {
                                 ui.separator();
                                 ui.label(
@@ -598,6 +677,9 @@ mod gui {
                     }
                     if respuesta.drag_stopped() {
                         self.arrastrando = false;
+                        // Donde la dejas, se queda un rato antes de pasear.
+                        self.paseo_pausa_hasta = Some(
+                            std::time::Instant::now() + std::time::Duration::from_secs(60));
                     }
                     if respuesta.is_pointer_button_down_on() {
                         if self.pulsado_desde.is_none() {
@@ -622,6 +704,23 @@ mod gui {
                         if self.ajustes.sonidos { emociones::sonar(nueva); }
                     }
                     respuesta.context_menu(|ui| {
+                        let etiqueta_panel = if self.ajustes.panel_abierto {
+                            t(idioma, "cerrar_panel")
+                        } else {
+                            t(idioma, "abrir_panel")
+                        };
+                        if ui.button(etiqueta_panel).clicked() {
+                            self.ajustes.panel_abierto = !self.ajustes.panel_abierto;
+                            self.guardar_ajustes();
+                            ui.close_menu();
+                        }
+                        if ui.button(t(idioma, "click_through")).clicked() {
+                            self.ajustes.click_through = !self.ajustes.click_through;
+                            let _ = ventana::fijar_interactuar(!self.ajustes.click_through);
+                            self.guardar_ajustes();
+                            ui.close_menu();
+                        }
+                        ui.separator();
                         for m in mascotas::MASCOTAS {
                             if ui.button(m.nombre_es).clicked() {
                                 self.ajustes.mascota = m.clave.to_string();
@@ -765,7 +864,10 @@ mod gui {
                             }
                         }
                     }
-                    ui.label(RichText::new(t(idioma, "carino_ayuda")).color(tenue).size(11.0));
+                    if self.ajustes.panel_abierto {
+                        ui.label(RichText::new(t(idioma, "carino_ayuda")).color(tenue).size(11.0));
+                        ui.label(RichText::new(t(idioma, "suelta_ayuda")).color(tenue).size(11.0));
+                    }
 
                     if !self.ajustes.panel_abierto {
                         return;
@@ -1114,6 +1216,10 @@ mod gui {
                                     cambio |= ui.checkbox(&mut self.ajustes.paseo, t(idioma, "paseo")).changed();
                                     cambio |= ui.checkbox(&mut self.ajustes.varias_mascotas, t(idioma, "varias_mascotas")).changed();
                                     cambio |= ui.checkbox(&mut self.ajustes.temporada, t(idioma, "temporada")).changed();
+                                    if ui.checkbox(&mut self.ajustes.click_through, t(idioma, "click_through")).changed() {
+                                        let _ = ventana::fijar_interactuar(!self.ajustes.click_through);
+                                        cambio = true;
+                                    }
                                     if cambio { self.guardar_ajustes(); }
                                 });
                                 ui.horizontal(|ui| {

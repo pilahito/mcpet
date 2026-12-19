@@ -64,3 +64,15 @@ agy mcp add mascota-ia mascota-ia mcp
 The floating transparent window is **unverified** on TitanOS/Hyprland
 until tested on the PC. MIT licence; credits in
 [CREDITOS.md](CREDITOS.md).
+
+## 0.6.0: loose on your screen, no tab
+
+On launch **only the pet** floats transparently on your desktop with
+her small bubble — no tab, no visible panel. She walks along the
+bottom edge from corner to corner at rest. The settings/connections/
+games panel only appears on **right-click or the discreet ▢ button**;
+the window grows to show it and shrinks back to just the pet when you
+close it. Optional **click-through** (panel, F8 or right-click) so she
+never blocks clicks; bind `mascota-ia interactuar` in Hyprland
+(e.g. `SUPER+F8`) to touch her again. Wayland position and
+click-through are **unverified** on Hyprland until tested on TitanOS.

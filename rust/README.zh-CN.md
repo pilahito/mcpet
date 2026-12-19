@@ -57,3 +57,13 @@ agy mcp add mascota-ia mascota-ia mcp
 
 透明悬浮窗口在 TitanOS/Hyprland 上尚未验证，需在电脑上测试。
 MIT 许可证；致谢见 [CREDITOS.md](CREDITOS.md)。
+
+## 0.6.0：在屏幕上自由活动，没有标签页
+
+启动时**只有宠物**透明地漂浮在桌面上，带着小气泡——没有标签页，
+没有可见面板。休息时她沿屏幕底部从一个角走到另一个角。设置/
+连接/游戏面板只在**右键或气泡上的 ▢ 按钮**时出现；窗口会变大
+显示面板，关闭后缩回只剩宠物。可选**点击穿透**（面板、F8 或
+右键），让她不挡点击；在 Hyprland 中绑定 `mascota-ia interactuar`
+（例如 `SUPER+F8`）即可再次触摸她。Wayland 位置与点击穿透在
+Hyprland 上**尚未验证**，需在 TitanOS 上测试。
