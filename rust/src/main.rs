@@ -2,6 +2,7 @@
 //! Modos: (sin argumentos) ventana mascota · `mcp` servidor MCP stdio ·
 //! `avisar <agente> <estado> [mensaje]` · `doctor` comprobación honesta.
 
+use mascota_ia::conexiones;
 use mascota_ia::modelo::{self, Estado, EstadoAgente};
 
 fn main() {
@@ -15,6 +16,7 @@ fn main() {
         }
         Some("avisar") => avisar(&args[1..]),
         Some("doctor") => doctor(),
+        Some("conexiones") => conexiones_cli(),
         Some("--help") | Some("-h") | Some("ayuda") => ayuda(),
         Some(otro) => {
             eprintln!("Modo desconocido: {otro}\n");
@@ -27,7 +29,7 @@ fn main() {
 
 fn ayuda() {
     println!(
-        "MascotaIA {}\n\nUso:\n  mascota-ia                 Abre la mascota de escritorio\n  mascota-ia mcp             Servidor MCP por stdio (Claude, agy, otros)\n  mascota-ia avisar <agente> <estado> [mensaje]\n                             agentes: claude agy codex gemini cursor opencode otro\n                             estados: trabajando esperando error reposo terminado\n  mascota-ia doctor          Comprueba estado, rutas y agentes conocidos",
+        "MascotaIA {}\n\nUso:\n  mascota-ia                 Abre la mascota de escritorio\n  mascota-ia mcp             Servidor MCP por stdio (Claude, agy, otros)\n  mascota-ia avisar <agente> <estado> [mensaje]\n                             agentes: claude agy codex gemini cursor opencode otro\n                             estados: trabajando esperando error reposo terminado\n  mascota-ia doctor          Comprueba estado, rutas y agentes conocidos\n  mascota-ia conexiones      Detecta sesiones locales y MCP sin leer secretos",
         env!("CARGO_PKG_VERSION")
     );
 }
@@ -83,7 +85,24 @@ fn doctor() {
     println!("Sesión: XDG_SESSION_TYPE={} WAYLAND_DISPLAY={}",
         std::env::var("XDG_SESSION_TYPE").unwrap_or_else(|_| "Sin lectura".into()),
         std::env::var("WAYLAND_DISPLAY").unwrap_or_else(|_| "Sin lectura".into()));
+    for c in conexiones::detectar() {
+        println!("Conexión {}: {}", c.nombre, c.estado_es());
+    }
+    println!("Clave API de Gemini guardada en MascotaIA: {}", if conexiones::clave_gemini_guardada() { "sí, solo en este PC (no se muestra)" } else { "Sin lectura" });
     println!("Ventana siempre visible y transparencia: Sin verificar hasta probarla en TitanOS/Hyprland.");
+}
+
+fn conexiones_cli() {
+    println!("MascotaIA {} — conexiones", env!("CARGO_PKG_VERSION"));
+    println!("Inicia sesión dentro de cada agente; MascotaIA nunca pide contraseñas ni lee tokens.");
+    println!("Google en agy usa la cuota de tu cuenta/plan y no da una clave API; la clave de Gemini se crea en Google AI Studio.");
+    for c in conexiones::detectar() {
+        println!("\n{}: {}", c.nombre, c.estado_es());
+        println!("  {}", c.detalle);
+        println!("  Iniciar sesión: {}", c.comando_inicio);
+        println!("  Conectar MCP: {}", c.comando_mcp);
+    }
+    println!("\nClave API de Gemini: {}", if conexiones::clave_gemini_guardada() { "guardada solo en este PC (permisos 600, no se muestra)" } else { "Sin lectura" });
 }
 
 #[cfg(not(feature = "gui"))]
@@ -120,7 +139,12 @@ fn ventana() {
 mod gui {
     use eframe::egui::{self, Color32, RichText, Rounding, Stroke};
     use mascota_ia::i18n::{t, Idioma};
+    use mascota_ia::actualizacion;
+    use mascota_ia::clima::{self, LecturaClima, MomentoDia};
+    use mascota_ia::emociones::{self, Emocion};
+    use mascota_ia::juegos::{Pong, Tetris, TETRIS_ALTO, TETRIS_ANCHO};
     use mascota_ia::mascotas::{self, arte, Expresion, Mascota};
+    use mascota_ia::conexiones::{self, Conexion};
     use mascota_ia::modelo::{self, Estado};
     use serde::{Deserialize, Serialize};
     use std::path::PathBuf;
@@ -133,13 +157,46 @@ mod gui {
         panel_abierto: bool,
         #[serde(default = "tamano_defecto")]
         tamano: f32,
+        #[serde(default = "verdadero")]
+        simbolos: bool,
+        #[serde(default = "verdadero")]
+        frases: bool,
+        #[serde(default)]
+        sonidos: bool,
+        #[serde(default = "verdadero")]
+        vida: bool,
+        #[serde(default = "verdadero")]
+        paseo: bool,
+        #[serde(default)]
+        rendimiento: bool,
+        #[serde(default)]
+        varias_mascotas: bool,
+        #[serde(default = "verdadero")]
+        temporada: bool,
+        #[serde(default)]
+        mejor_tetris: u64,
+        #[serde(default)]
+        victorias_pong: u64,
+        #[serde(default)]
+        clima_activo: bool,
+        #[serde(default)]
+        ciudad: String,
+        #[serde(default)]
+        latitud: String,
+        #[serde(default)]
+        longitud: String,
+        #[serde(default)]
+        cumpleanos: String,
+        #[serde(default)]
+        cuenta_atras: String,
     }
+    fn verdadero() -> bool { true }
     fn tamano_defecto() -> f32 {
         240.0
     }
     impl Default for Ajustes {
         fn default() -> Self {
-            Self { mascota: "sirvienta-azul".into(), idioma: "es".into(), panel_abierto: true, tamano: tamano_defecto() }
+            Self { mascota: "sirvienta-azul".into(), idioma: Idioma::del_sistema().clave().into(), panel_abierto: true, tamano: tamano_defecto(), simbolos: true, frases: true, sonidos: false, vida: true, paseo: true, rendimiento: false, varias_mascotas: false, temporada: true, mejor_tetris: 0, victorias_pong: 0, clima_activo: false, ciudad: String::new(), latitud: String::new(), longitud: String::new(), cumpleanos: String::new(), cuenta_atras: String::new() }
         }
     }
     fn ruta_ajustes() -> PathBuf {
@@ -169,14 +226,35 @@ mod gui {
         /// el agente cambie de estado).
         expresion_hasta: Option<std::time::Instant>,
         ultimo_estado: mascota_ia::modelo::EstadoAgente,
+        conexiones: Vec<Conexion>,
+        clave_nueva: String,
+        aviso_conexiones: Option<String>,
+        emocion_manual: Option<Emocion>,
+        emocion_hasta: Option<std::time::Instant>,
+        pulsado_desde: Option<std::time::Instant>,
+        arrastrando: bool,
+        tetris: Tetris,
+        pong: Pong,
+        juego: Option<&'static str>,
+        ultimo_tick: std::time::Instant,
+        aviso_actualizacion: Option<String>,
+        confirmando_actualizacion: bool,
+        canal_actualizacion: Option<std::sync::mpsc::Receiver<Result<String, String>>>,
+        pomodoro_hasta: Option<i64>,
+        mejor_tetris: u64,
+        victorias_pong: u64,
+        lectura_clima: LecturaClima,
+        canal_clima: Option<std::sync::mpsc::Receiver<Result<LecturaClima, String>>>,
+        aviso_clima: Option<String>,
     }
 
     impl App {
         pub fn nueva(_cc: &eframe::CreationContext<'_>) -> Self {
-            let ajustes = std::fs::read_to_string(ruta_ajustes())
+            let ajustes: Ajustes = std::fs::read_to_string(ruta_ajustes())
                 .ok()
                 .and_then(|s| serde_json::from_str(&s).ok())
                 .unwrap_or_default();
+            let (mejor_tetris, victorias_pong) = (ajustes.mejor_tetris, ajustes.victorias_pong);
             Self {
                 estado: Estado::cargar(),
                 ajustes,
@@ -189,6 +267,26 @@ mod gui {
                 expresion_manual: None,
                 expresion_hasta: None,
                 ultimo_estado: mascota_ia::modelo::EstadoAgente::Reposo,
+                conexiones: conexiones::detectar(),
+                clave_nueva: String::new(),
+                aviso_conexiones: None,
+                emocion_manual: None,
+                emocion_hasta: None,
+                pulsado_desde: None,
+                arrastrando: false,
+                tetris: Tetris::default(),
+                pong: Pong::default(),
+                juego: None,
+                ultimo_tick: std::time::Instant::now(),
+                aviso_actualizacion: None,
+                confirmando_actualizacion: false,
+                canal_actualizacion: None,
+                pomodoro_hasta: None,
+                mejor_tetris,
+                victorias_pong,
+                lectura_clima: LecturaClima::default(),
+                canal_clima: None,
+                aviso_clima: None,
             }
         }
         fn idioma(&self) -> Idioma {
@@ -254,6 +352,14 @@ mod gui {
                 self.ultimo_estado = self.estado.estado;
                 self.expresion_manual = None;
                 self.expresion_hasta = None;
+                self.emocion_manual = None;
+                self.emocion_hasta = None;
+            }
+            if let Some(hasta) = self.emocion_hasta {
+                if std::time::Instant::now() >= hasta {
+                    self.emocion_manual = None;
+                    self.emocion_hasta = None;
+                }
             }
             if let Some(hasta) = self.expresion_hasta {
                 if std::time::Instant::now() >= hasta {
@@ -296,7 +402,73 @@ mod gui {
         fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
             self.recargar_si_cambio();
             self.comprobar_recordatorios();
-            ctx.request_repaint_after(std::time::Duration::from_millis(120));
+            let espera = if self.ajustes.rendimiento && self.juego.is_none()
+                && self.estado.estado == mascota_ia::modelo::EstadoAgente::Reposo { 600 } else { 120 };
+            ctx.request_repaint_after(std::time::Duration::from_millis(espera));
+            if let Some(canal) = &self.canal_actualizacion {
+                if let Ok(resultado) = canal.try_recv() {
+                    self.canal_actualizacion = None;
+                    self.confirmando_actualizacion = false;
+                    self.aviso_actualizacion = Some(match resultado {
+                        Ok(texto) => texto,
+                        Err(texto) => texto,
+                    });
+                }
+            }
+            if let Some(canal) = &self.canal_clima {
+                if let Ok(resultado) = canal.try_recv() {
+                    self.canal_clima = None;
+                    match resultado {
+                        Ok(lectura) => {
+                            self.aviso_clima = Some(format!("{} · {}",
+                                lectura.clima.nombre(self.idioma()),
+                                lectura.temperatura.map(|t| format!("{t:.0} °C")).unwrap_or_else(|| t(self.idioma(), "sin_lectura").into())));
+                            self.lectura_clima = lectura;
+                        }
+                        Err(e) => self.aviso_clima = Some(e),
+                    }
+                }
+            }
+            // Atajos y teclas de juego.
+            let (tecla_t, tecla_p, izq, der, abajo, arriba, espacio) = ctx.input(|i| (
+                i.key_pressed(egui::Key::T), i.key_pressed(egui::Key::P),
+                i.key_pressed(egui::Key::ArrowLeft), i.key_pressed(egui::Key::ArrowRight),
+                i.key_pressed(egui::Key::ArrowDown), i.key_pressed(egui::Key::ArrowUp),
+                i.key_pressed(egui::Key::Space),
+            ));
+            if tecla_t { self.juego = Some("tetris"); }
+            if tecla_p { self.juego = Some("pong"); }
+            match self.juego {
+                Some("tetris") => {
+                    if izq { self.tetris.mover(-1); }
+                    if der { self.tetris.mover(1); }
+                    if abajo { self.tetris.bajar(); }
+                    if espacio { self.tetris.soltar(); }
+                    if self.ultimo_tick.elapsed().as_millis() > 650 {
+                        self.ultimo_tick = std::time::Instant::now();
+                        self.tetris.bajar();
+                    }
+                    if self.tetris.puntos > self.mejor_tetris {
+                        self.mejor_tetris = self.tetris.puntos;
+                        self.ajustes.mejor_tetris = self.mejor_tetris;
+                        self.guardar_ajustes();
+                    }
+                }
+                Some("pong") => {
+                    if arriba { self.pong.mover_jugador(-0.08); }
+                    if abajo { self.pong.mover_jugador(0.08); }
+                    let dt = (self.ultimo_tick.elapsed().as_secs_f32()).min(0.05);
+                    self.ultimo_tick = std::time::Instant::now();
+                    let antes = self.pong.puntos_jugador;
+                    self.pong.avanzar(dt);
+                    if self.pong.puntos_jugador > antes {
+                        self.victorias_pong += 1;
+                        self.ajustes.victorias_pong = self.victorias_pong;
+                        self.guardar_ajustes();
+                    }
+                }
+                _ => {}
+            }
             let idioma = self.idioma();
             let mascota: Mascota = mascotas::buscar(&self.ajustes.mascota);
             let tiempo = self.inicio.elapsed().as_secs_f64();
@@ -304,7 +476,19 @@ mod gui {
             let tarjeta = Color32::from_rgba_unmultiplied(24, 31, 48, 240);
             let texto = Color32::from_rgb(241, 245, 249);
             let tenue = Color32::from_rgb(148, 163, 184);
-            let expresion = self.expresion_actual();
+            let expresion_base = self.expresion_actual();
+            let emocion = if self.pulsado_desde.map(|d| d.elapsed().as_millis() > 450).unwrap_or(false) {
+                Emocion::Carino
+            } else if self.arrastrando {
+                Emocion::Sorprendida
+            } else {
+                self.emocion_manual.unwrap_or_else(|| Emocion::desde_estado(self.estado.estado))
+            };
+            let expresion = if self.emocion_manual.is_some() || self.arrastrando || emocion == Emocion::Carino {
+                emocion.expresion()
+            } else {
+                expresion_base
+            };
             let cara_burbuja = if mascota.sprite {
                 self.textura_cara(ctx, mascota.clave, expresion)
             } else {
@@ -338,15 +522,17 @@ mod gui {
                                 }
                                 ui.vertical(|ui| {
                                     ui.label(
-                                        RichText::new(t(idioma, expresion.clave()))
+                                        RichText::new(format!("{} {}", emocion.simbolo(), emocion.nombre(idioma)))
                                             .strong()
                                             .size(14.0),
                                     );
-                                    ui.label(
-                                        RichText::new(t(idioma, "expresiones"))
-                                            .color(tenue)
-                                            .size(11.0),
-                                    );
+                                    if self.ajustes.frases {
+                                        ui.label(
+                                            RichText::new(emocion.frase_idioma(idioma, (tiempo as usize) / 8))
+                                                .color(tenue)
+                                                .size(11.0),
+                                        );
+                                    }
                                 });
                             });
                             ui.horizontal(|ui| {
@@ -407,15 +593,33 @@ mod gui {
                     let (rect, respuesta) =
                         ui.allocate_exact_size(egui::vec2(ui.available_width(), self.ajustes.tamano), egui::Sense::click_and_drag());
                     if respuesta.drag_started() {
+                        self.arrastrando = true;
                         ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
                     }
+                    if respuesta.drag_stopped() {
+                        self.arrastrando = false;
+                    }
+                    if respuesta.is_pointer_button_down_on() {
+                        if self.pulsado_desde.is_none() {
+                            self.pulsado_desde = Some(std::time::Instant::now());
+                        }
+                    } else if self.pulsado_desde.take().map(|d| d.elapsed().as_millis() > 450).unwrap_or(false) {
+                        // Soltar tras el cariño: corazones un rato más.
+                        self.emocion_manual = Some(Emocion::Carino);
+                        self.emocion_hasta = Some(std::time::Instant::now() + std::time::Duration::from_secs(4));
+                        if self.ajustes.sonidos { emociones::sonar(Emocion::Carino); }
+                    }
                     if respuesta.clicked() {
-                        // Clic: siguiente expresión durante unos segundos;
-                        // luego la cara vuelve a seguir al agente.
-                        self.expresion_manual = Some(expresion.siguiente());
-                        self.expresion_hasta = Some(
-                            std::time::Instant::now() + std::time::Duration::from_secs(4),
+                        // Clic: siguiente emoción durante unos segundos;
+                        // luego vuelve a seguir al agente.
+                        let nueva = emocion.siguiente();
+                        self.emocion_manual = Some(nueva);
+                        self.emocion_hasta = Some(
+                            std::time::Instant::now() + std::time::Duration::from_secs(5),
                         );
+                        self.expresion_manual = Some(nueva.expresion());
+                        self.expresion_hasta = self.emocion_hasta;
+                        if self.ajustes.sonidos { emociones::sonar(nueva); }
                     }
                     respuesta.context_menu(|ui| {
                         for m in mascotas::MASCOTAS {
@@ -450,9 +654,18 @@ mod gui {
                                     (0.0, -((tiempo * 5.0).sin().abs()) as f32 * 14.0, 1.0)
                                 }
                             };
-                            let lado = rect.height().min(rect.width()) * escala;
+                            let (dx, dy) = if self.ajustes.paseo
+                                && self.estado.estado == mascota_ia::modelo::EstadoAgente::Reposo {
+                                // Pasea por el borde inferior y se sienta en las esquinas.
+                                let paseo = (tiempo * 0.14).sin() as f32;
+                                let sentado = if paseo.abs() > 0.92 { 6.0 } else { (tiempo * 7.0).sin().abs() as f32 * 4.0 };
+                                (paseo * rect.width() * 0.28, rect.height() * 0.10 + sentado)
+                            } else { (dx, dy) };
+                            let vida = if self.ajustes.vida { emociones::respiracion(tiempo) } else { 1.0 };
+                            let lado = rect.height().min(rect.width()) * escala * vida;
+                            let alto = if self.ajustes.vida && emociones::parpadeando(tiempo) { lado * 0.965 } else { lado };
                             let centro = egui::pos2(rect.center().x + dx, rect.center().y + dy);
-                            let destino = egui::Rect::from_center_size(centro, egui::vec2(lado, lado));
+                            let destino = egui::Rect::from_center_size(centro, egui::vec2(lado, alto));
                             // Sombra suave bajo la mascota.
                             ui.painter().add(egui::Shape::ellipse_filled(
                                 egui::pos2(rect.center().x, rect.bottom() - 10.0),
@@ -471,7 +684,88 @@ mod gui {
                     } else {
                         arte::dibujar(ui.painter(), rect, mascota, self.estado.estado, tiempo);
                     }
-                    ui.label(RichText::new(t(idioma, "arrastra")).color(tenue).size(11.0));
+                    if self.ajustes.simbolos {
+                        let (r, g, b) = emocion.color_rgb();
+                        for i in 0..7 {
+                            let fase = tiempo * 0.55 + i as f64 * 0.83;
+                            let progreso = (fase % 1.0) as f32;
+                            let x = rect.center().x + ((i as f32 - 3.0) * rect.width() * 0.11)
+                                + (fase * 3.1).sin() as f32 * 8.0;
+                            let y = rect.bottom() - progreso * rect.height() * 0.82;
+                            let alfa = ((1.0 - progreso) * 230.0) as u8;
+                            ui.painter().text(
+                                egui::pos2(x, y),
+                                egui::Align2::CENTER_CENTER,
+                                emocion.simbolo(),
+                                egui::FontId::proportional(17.0 + (i % 3) as f32 * 5.0),
+                                Color32::from_rgba_unmultiplied(r, g, b, alfa),
+                            );
+                        }
+                    }
+                    {
+                        let fecha = modelo::formatear_hora(modelo::ahora_unix());
+                        let hora: u32 = fecha.get(11..13).and_then(|h| h.parse().ok()).unwrap_or(12);
+                        let momento = MomentoDia::desde_hora(hora);
+                        let mut adornos: Vec<&str> = vec![momento.adorno()];
+                        if self.ajustes.clima_activo {
+                            let adorno = self.lectura_clima.clima.adorno();
+                            if !adorno.is_empty() { adornos.push(adorno); }
+                            if self.lectura_clima.temperatura.map(|t| t >= 30.0).unwrap_or(false) {
+                                adornos.push("🪭");
+                            }
+                            if self.lectura_clima.viento_kmh.map(|v| v >= 35.0).unwrap_or(false) {
+                                adornos.push("💨");
+                            }
+                            // Lluvia/nieve cayendo sobre la mascota.
+                            let particula = self.lectura_clima.clima.particula();
+                            if particula == "💧" || particula == "❄" {
+                                for i in 0..14 {
+                                    let fase = tiempo * 0.9 + i as f64 * 0.37;
+                                    let progreso = (fase % 1.0) as f32;
+                                    let x = rect.left() + ((i * 53) % 100) as f32 / 100.0 * rect.width();
+                                    let y = rect.top() + progreso * rect.height();
+                                    ui.painter().text(egui::pos2(x, y), egui::Align2::CENTER_CENTER,
+                                        particula, egui::FontId::proportional(18.0), Color32::WHITE);
+                                }
+                            }
+                        }
+                        if clima::bateria_baja() { adornos.push("🪫"); }
+                        if clima::cpu_caliente() { adornos.push("💦"); }
+                        if clima::musica_sonando() { adornos.push("🎵"); }
+                        if !self.ajustes.cumpleanos.is_empty()
+                            && fecha.get(5..10) == Some(self.ajustes.cumpleanos.as_str()) {
+                            adornos.push("🎂");
+                        }
+                        for (i, adorno) in adornos.iter().enumerate() {
+                            ui.painter().text(
+                                egui::pos2(rect.left() + 34.0 + i as f32 * 42.0, rect.top() + 26.0),
+                                egui::Align2::CENTER_CENTER, *adorno,
+                                egui::FontId::proportional(30.0), Color32::WHITE);
+                        }
+                    }
+                    if self.ajustes.temporada {
+                        let mes: u32 = modelo::formatear_hora(modelo::ahora_unix())
+                            .get(5..7).and_then(|m| m.parse().ok()).unwrap_or(1);
+                        let adorno = match mes { 12 => "🎄", 10 => "🎃", 4 => "🌸", 7 | 8 => "☀", _ => "✿" };
+                        ui.painter().text(
+                            egui::pos2(rect.center().x + rect.width() * 0.18, rect.top() + 24.0),
+                            egui::Align2::CENTER_CENTER, adorno,
+                            egui::FontId::proportional(30.0), Color32::WHITE,
+                        );
+                    }
+                    if self.ajustes.varias_mascotas {
+                        for (i, otra) in mascotas::MASCOTAS.iter().filter(|m| m.sprite && m.clave != mascota.clave).take(2).enumerate() {
+                            if let Some(cara) = self.textura_cara(ctx, otra.clave, Expresion::Feliz) {
+                                let x = if i == 0 { rect.left() + 42.0 } else { rect.right() - 42.0 };
+                                let destino = egui::Rect::from_center_size(
+                                    egui::pos2(x, rect.bottom() - 42.0), egui::vec2(76.0, 76.0));
+                                ui.painter().image(cara.id(), destino,
+                                    egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                                    Color32::WHITE);
+                            }
+                        }
+                    }
+                    ui.label(RichText::new(t(idioma, "carino_ayuda")).color(tenue).size(11.0));
 
                     if !self.ajustes.panel_abierto {
                         return;
@@ -608,6 +902,30 @@ mod gui {
                                     });
                                 }
                                 ui.separator();
+                                ui.label(RichText::new(t(idioma, "emociones")).strong());
+                                ui.horizontal_wrapped(|ui| {
+                                    for e in emociones::EMOCIONES {
+                                        let (r, g, b) = e.color_rgb();
+                                        let texto = RichText::new(format!("{} {}", e.simbolo(), e.nombre(idioma)))
+                                            .color(Color32::from_rgb(r, g, b));
+                                        if ui.selectable_label(emocion == *e, texto).clicked() {
+                                            self.emocion_manual = Some(*e);
+                                            self.emocion_hasta = None;
+                                            self.expresion_manual = Some(e.expresion());
+                                            self.expresion_hasta = None;
+                                            if self.ajustes.sonidos { emociones::sonar(*e); }
+                                        }
+                                    }
+                                });
+                                ui.horizontal_wrapped(|ui| {
+                                    let mut cambio = false;
+                                    cambio |= ui.checkbox(&mut self.ajustes.simbolos, t(idioma, "simbolos")).changed();
+                                    cambio |= ui.checkbox(&mut self.ajustes.frases, t(idioma, "frases")).changed();
+                                    cambio |= ui.checkbox(&mut self.ajustes.sonidos, t(idioma, "sonidos")).changed();
+                                    cambio |= ui.checkbox(&mut self.ajustes.vida, t(idioma, "vida")).changed();
+                                    if cambio { self.guardar_ajustes(); }
+                                });
+                                ui.separator();
                                 ui.label(RichText::new(t(idioma, "agente")).strong());
                                 ui.horizontal_wrapped(|ui| {
                                     for (clave, nombre) in modelo::AGENTES {
@@ -635,7 +953,7 @@ mod gui {
                                                     t(idioma, "tokens_entrada"),
                                                     u.tokens_salida.map(|n| n.to_string()).unwrap_or_else(|| "—".into()),
                                                     t(idioma, "tokens_salida"),
-                                                    u.total().map(|n| n.to_string()).unwrap_or_else(|| t(idioma, "sin_lectura").into()),
+                                                    u.total().map(|n| n.to_string()).unwrap_or_else(|| t(self.idioma(), "sin_lectura").into()),
                                                     t(idioma, "tokens_total")
                                                 ));
                                                 ui.label(
@@ -687,6 +1005,252 @@ mod gui {
                                         self.nuevo_texto.clear();
                                     }
                                 });
+                                ui.separator();
+                                ui.label(RichText::new(t(idioma, "actualizacion")).strong());
+                                ui.label(RichText::new(self.aviso_actualizacion.clone().unwrap_or_else(|| t(idioma, "sin_actualizacion").to_string())).color(tenue).size(11.0));
+                                ui.horizontal_wrapped(|ui| {
+                                    if ui.button(t(idioma, "comprobar_actualizacion")).clicked() {
+                                        let (tx, rx) = std::sync::mpsc::channel();
+                                        self.canal_actualizacion = Some(rx);
+                                        std::thread::spawn(move || {
+                                            let _ = tx.send(actualizacion::comprobar().map(|r| {
+                                                if r.es_mas_nueva_que(env!("CARGO_PKG_VERSION")) {
+                                                    format!("Nueva versión {}: {}", r.version(), r.html_url)
+                                                } else {
+                                                    format!("Ya tienes la última comprobada ({}).", r.version())
+                                                }
+                                            }));
+                                        });
+                                    }
+                                    if ui.button(t(idioma, "descargar_actualizacion")).clicked() {
+                                        self.confirmando_actualizacion = true;
+                                    }
+                                });
+                                if self.confirmando_actualizacion {
+                                    ui.label(RichText::new("Se descargará el zip de la última release, se verificará y se extraerá aparte. Tus ajustes y mascotas no se borran.")
+                                        .color(Color32::from_rgb(250, 204, 21)).size(11.0));
+                                    if ui.button(t(idioma, "confirmar_actualizacion")).clicked() {
+                                        let (tx, rx) = std::sync::mpsc::channel();
+                                        self.canal_actualizacion = Some(rx);
+                                        std::thread::spawn(move || {
+                                            let resultado = actualizacion::comprobar().and_then(|r| {
+                                                if !r.es_mas_nueva_que(env!("CARGO_PKG_VERSION")) {
+                                                    return Ok(format!("Ya tienes la última comprobada ({}); no se descarga nada.", r.version()));
+                                                }
+                                                actualizacion::descargar_y_extraer(&r).map(|carpeta| format!(
+                                                    "Actualización {} preparada en {}. Compila con cargo build --release dentro; tus ajustes se conservan.",
+                                                    r.version(), carpeta.display()))
+                                            });
+                                            let _ = tx.send(resultado);
+                                        });
+                                    }
+                                }
+                                ui.separator();
+                                ui.label(RichText::new(t(idioma, "juegos")).strong());
+                                ui.label(RichText::new(t(idioma, "juegos_ayuda")).color(tenue).size(11.0));
+                                ui.horizontal_wrapped(|ui| {
+                                    if ui.selectable_label(self.juego == Some("tetris"), t(idioma, "tetris")).clicked() {
+                                        self.juego = Some("tetris");
+                                    }
+                                    if ui.selectable_label(self.juego == Some("pong"), t(idioma, "pong")).clicked() {
+                                        self.juego = Some("pong");
+                                    }
+                                    if ui.button(t(idioma, "reiniciar")).clicked() {
+                                        self.tetris = Tetris::default();
+                                        self.pong = Pong::default();
+                                    }
+                                });
+                                if self.juego == Some("tetris") {
+                                    ui.label(format!("{}: {} · {}", t(idioma, "puntos"), self.tetris.puntos, self.tetris.lineas));
+                                    let (rect_juego, _) = ui.allocate_exact_size(egui::vec2(192.0, 336.0), egui::Sense::hover());
+                                    let celda = 24.0;
+                                    for fila in 0..TETRIS_ALTO {
+                                        for col in 0..TETRIS_ANCHO {
+                                            let r = egui::Rect::from_min_size(
+                                                egui::pos2(rect_juego.left() + col as f32 * celda, rect_juego.top() + fila as f32 * celda),
+                                                egui::vec2(celda - 2.0, celda - 2.0));
+                                            let activa = self.tetris.tablero[fila][col]
+                                                || self.tetris.celdas().contains(&(col as i32, fila as i32));
+                                            ui.painter().rect_filled(r, 3.0,
+                                                if activa { Color32::from_rgb(45, 212, 191) } else { tarjeta });
+                                        }
+                                    }
+                                    ui.horizontal(|ui| {
+                                        if ui.button("←").clicked() { self.tetris.mover(-1); }
+                                        if ui.button("↓").clicked() { self.tetris.bajar(); }
+                                        if ui.button("→").clicked() { self.tetris.mover(1); }
+                                        if ui.button("⤓").clicked() { self.tetris.soltar(); }
+                                    });
+                                }
+                                if self.juego == Some("pong") {
+                                    ui.label(format!("{} {} — {} {}", t(idioma, "puntos"), self.pong.puntos_jugador, self.pong.puntos_mascota, mascota.nombre_es));
+                                    let (rect_juego, _) = ui.allocate_exact_size(egui::vec2(320.0, 200.0), egui::Sense::hover());
+                                    ui.painter().rect_filled(rect_juego, 8.0, tarjeta);
+                                    let px = |x: f32| rect_juego.left() + x * rect_juego.width();
+                                    let py = |y: f32| rect_juego.top() + y * rect_juego.height();
+                                    // Píxel que rebota por las esquinas del campo.
+                                    ui.painter().rect_filled(egui::Rect::from_center_size(
+                                        egui::pos2(px(self.pong.pelota_x), py(self.pong.pelota_y)), egui::vec2(10.0, 10.0)),
+                                        2.0, Color32::from_rgb(250, 204, 21));
+                                    ui.painter().rect_filled(egui::Rect::from_center_size(
+                                        egui::pos2(px(0.04), py(self.pong.pala_jugador)), egui::vec2(8.0, 56.0)),
+                                        3.0, Color32::from_rgb(45, 212, 191));
+                                    ui.painter().rect_filled(egui::Rect::from_center_size(
+                                        egui::pos2(px(0.96), py(self.pong.pala_mascota)), egui::vec2(8.0, 56.0)),
+                                        3.0, Color32::from_rgb(244, 114, 182));
+                                    ui.horizontal(|ui| {
+                                        if ui.button("↑").clicked() { self.pong.mover_jugador(-0.08); }
+                                        if ui.button("↓").clicked() { self.pong.mover_jugador(0.08); }
+                                    });
+                                }
+                                ui.label(RichText::new(format!("{}: Tetris {} · Pong {}",
+                                    t(idioma, "logros"), self.mejor_tetris, self.victorias_pong)).color(tenue).size(11.0));
+                                ui.separator();
+                                ui.label(RichText::new(t(idioma, "ideas")).strong());
+                                ui.label(format!("{}: {}", t(idioma, "reloj"), modelo::formatear_hora(modelo::ahora_unix())));
+                                ui.horizontal_wrapped(|ui| {
+                                    let mut cambio = false;
+                                    cambio |= ui.checkbox(&mut self.ajustes.rendimiento, t(idioma, "rendimiento")).changed();
+                                    cambio |= ui.checkbox(&mut self.ajustes.paseo, t(idioma, "paseo")).changed();
+                                    cambio |= ui.checkbox(&mut self.ajustes.varias_mascotas, t(idioma, "varias_mascotas")).changed();
+                                    cambio |= ui.checkbox(&mut self.ajustes.temporada, t(idioma, "temporada")).changed();
+                                    if cambio { self.guardar_ajustes(); }
+                                });
+                                ui.horizontal(|ui| {
+                                    ui.label(RichText::new(t(idioma, "pomodoro")).strong());
+                                    if ui.button(t(idioma, "iniciar_pomodoro")).clicked() {
+                                        self.pomodoro_hasta = Some(modelo::ahora_unix() + 25 * 60);
+                                    }
+                                    if let Some(hasta) = self.pomodoro_hasta {
+                                        let queda = (hasta - modelo::ahora_unix()).max(0);
+                                        ui.label(format!("{:02}:{:02}", queda / 60, queda % 60));
+                                        if queda == 0 {
+                                            self.pomodoro_hasta = None;
+                                            self.emocion_manual = Some(Emocion::Celebrando);
+                                            if self.ajustes.sonidos { emociones::sonar(Emocion::Celebrando); }
+                                        }
+                                    }
+                                });
+                                ui.separator();
+                                ui.label(RichText::new(t(idioma, "clima")).strong());
+                                ui.label(RichText::new(t(idioma, "clima_ayuda")).color(tenue).size(11.0));
+                                if ui.checkbox(&mut self.ajustes.clima_activo, t(idioma, "activar_clima")).changed() {
+                                    self.guardar_ajustes();
+                                }
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.label(t(idioma, "ciudad"));
+                                    if ui.add(egui::TextEdit::singleline(&mut self.ajustes.ciudad).desired_width(110.0)).changed() { self.guardar_ajustes(); }
+                                    ui.label(t(idioma, "latitud"));
+                                    if ui.add(egui::TextEdit::singleline(&mut self.ajustes.latitud).desired_width(80.0)).changed() { self.guardar_ajustes(); }
+                                    ui.label(t(idioma, "longitud"));
+                                    if ui.add(egui::TextEdit::singleline(&mut self.ajustes.longitud).desired_width(80.0)).changed() { self.guardar_ajustes(); }
+                                });
+                                ui.horizontal_wrapped(|ui| {
+                                    if ui.button(t(idioma, "actualizar_clima")).clicked() {
+                                        let lat = self.ajustes.latitud.trim().parse::<f64>();
+                                        let lon = self.ajustes.longitud.trim().parse::<f64>();
+                                        match (lat, lon) {
+                                            (Ok(lat), Ok(lon)) => {
+                                                let (tx, rx) = std::sync::mpsc::channel();
+                                                self.canal_clima = Some(rx);
+                                                std::thread::spawn(move || { let _ = tx.send(clima::consultar(lat, lon)); });
+                                            }
+                                            _ => self.aviso_clima = Some("Escribe latitud y longitud de donde vives (p. ej. 37.39 y -5.99). Sin lectura.".into()),
+                                        }
+                                    }
+                                    ui.label(RichText::new(self.aviso_clima.clone().unwrap_or_else(|| t(idioma, "sin_lectura").to_string())).color(tenue).size(11.0));
+                                });
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.label(t(idioma, "cumpleanos"));
+                                    if ui.add(egui::TextEdit::singleline(&mut self.ajustes.cumpleanos).desired_width(70.0)).changed() { self.guardar_ajustes(); }
+                                    ui.label(t(idioma, "cuenta_atras"));
+                                    if ui.add(egui::TextEdit::singleline(&mut self.ajustes.cuenta_atras).desired_width(100.0)).changed() { self.guardar_ajustes(); }
+                                });
+                                ui.separator();
+                                ui.label(RichText::new(t(idioma, "conexiones")).strong());
+                                ui.label(RichText::new(t(idioma, "conexiones_nota")).color(tenue).size(11.0));
+                                ui.label(RichText::new(t(idioma, "google_nota")).color(Color32::from_rgb(250, 204, 21)).size(11.0));
+                                if ui.button(t(idioma, "actualizar")).clicked() {
+                                    self.conexiones = conexiones::detectar();
+                                }
+                                for c in self.conexiones.clone() {
+                                    egui::Frame::none()
+                                        .fill(tarjeta)
+                                        .rounding(Rounding::same(10.0))
+                                        .inner_margin(egui::Margin::same(8.0))
+                                        .show(ui, |ui| {
+                                            ui.horizontal(|ui| {
+                                                let color = if c.mcp_configurado && c.sesion_local {
+                                                    Color32::from_rgb(74, 222, 128)
+                                                } else if c.instalado || c.sesion_local || c.mcp_configurado {
+                                                    Color32::from_rgb(250, 204, 21)
+                                                } else {
+                                                    tenue
+                                                };
+                                                ui.label(RichText::new("●").color(color));
+                                                ui.label(RichText::new(c.nombre).strong());
+                                            });
+                                            ui.label(RichText::new(c.estado(idioma)).size(12.0));
+                                            ui.label(RichText::new(c.detalle_idioma(idioma)).color(tenue).size(11.0));
+                                            ui.horizontal_wrapped(|ui| {
+                                                if ui.small_button(t(idioma, "copiar_inicio")).clicked() {
+                                                    ui.ctx().copy_text(c.comando_inicio.to_string());
+                                                    self.aviso_conexiones = Some(c.comando_inicio.to_string());
+                                                }
+                                                if ui.small_button(t(idioma, "copiar_mcp")).clicked() {
+                                                    ui.ctx().copy_text(c.comando_mcp.to_string());
+                                                    self.aviso_conexiones = Some(c.comando_mcp.to_string());
+                                                }
+                                            });
+                                        });
+                                    ui.add_space(4.0);
+                                }
+                                ui.label(RichText::new(t(idioma, "clave_gemini")).strong());
+                                ui.label(RichText::new(if conexiones::clave_gemini_guardada() {
+                                    t(idioma, "clave_guardada")
+                                } else {
+                                    t(idioma, "clave_no_guardada")
+                                }).color(tenue).size(11.0));
+                                ui.horizontal_wrapped(|ui| {
+                                    if ui.small_button(t(idioma, "abrir_ai_studio")).clicked() {
+                                        let _ = std::process::Command::new("xdg-open")
+                                            .arg("https://aistudio.google.com/apikey")
+                                            .spawn();
+                                    }
+                                });
+                                ui.add(
+                                    egui::TextEdit::singleline(&mut self.clave_nueva)
+                                        .password(true)
+                                        .hint_text(t(idioma, "pegar_clave"))
+                                        .desired_width(300.0),
+                                );
+                                ui.horizontal_wrapped(|ui| {
+                                    if ui.button(t(idioma, "guardar_clave")).clicked() {
+                                        match conexiones::guardar_clave_gemini(&self.clave_nueva) {
+                                            Ok(ruta) => {
+                                                self.clave_nueva.clear();
+                                                self.conexiones = conexiones::detectar();
+                                                self.aviso_conexiones = Some(format!("{} {}", t(idioma, "clave_guardada_en"), ruta.display()));
+                                            }
+                                            Err(e) => self.aviso_conexiones = Some(e.to_string()),
+                                        }
+                                    }
+                                    if conexiones::clave_gemini_guardada()
+                                        && ui.button(t(idioma, "borrar_clave")).clicked()
+                                    {
+                                        match conexiones::borrar_clave_gemini() {
+                                            Ok(()) => {
+                                                self.conexiones = conexiones::detectar();
+                                                self.aviso_conexiones = Some(t(idioma, "clave_borrada").into());
+                                            }
+                                            Err(e) => self.aviso_conexiones = Some(e.to_string()),
+                                        }
+                                    }
+                                });
+                                ui.label(RichText::new(t(idioma, "clave_aviso")).color(tenue).size(11.0));
+                                if let Some(aviso) = &self.aviso_conexiones {
+                                    ui.label(RichText::new(aviso).color(Color32::from_rgb(74, 222, 128)).size(11.0));
+                                }
                                 ui.separator();
                                 ui.horizontal(|ui| {
                                     ui.label(RichText::new(t(idioma, "idioma")).strong());

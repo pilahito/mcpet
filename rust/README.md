@@ -36,6 +36,42 @@ aprovechadas, está en [docs/CATALOGO-MASCOTAS.md](docs/CATALOGO-MASCOTAS.md).
   feliz), el selector enseña cara y cuerpo, un **clic en la mascota
   rota su expresión** unos segundos y en el panel puedes elegir la
   expresión que quieras hasta que el agente cambie de estado.
+- **Emociones y vida** (0.5.0): 10 emociones (feliz, enamorada,
+  orgullosa, curiosa, concentrada, sorprendida, dormida, enfadada,
+  cariño y celebrando) con símbolos flotantes ♥ ★ ? ⚙ Z, frases cortas
+  según estado y emoción, parpadeo y respiración. Clic cambia de
+  emoción, mantener pulsado es modo cariño ♥, arrastrar la sorprende.
+  Sonidos suaves opcionales, desactivados por defecto; todo
+  desactivable en el panel.
+- **Panel Conexiones** (0.5.0): agy, Google/Gemini CLI, Claude, Codex
+  y OpenCode/otro MCP con estado honesto o «Sin lectura». Inicias
+  sesión dentro de cada agente; MascotaIA nunca pide contraseñas ni
+  lee tokens. Con Google en agy usas la cuota de tu cuenta/plan y eso
+  **no da una clave API**: la clave de Gemini se crea en Google AI
+  Studio y, si quieres, se guarda solo en tu PC con permisos 600.
+  Verdad completa y pasos en
+  [docs/CONEXIONES-GOOGLE.md](docs/CONEXIONES-GOOGLE.md).
+- **Actualización desde la app** (0.5.0): comprueba releases de
+  `pilahito/mcpet`, avisa si hay versión nueva y solo descarga tras tu
+  confirmación expresa; verifica tamaño y SHA-256 si GitHub lo publica
+  y extrae aparte sin borrar ajustes ni mascotas. Nunca silenciosa.
+- **Minijuegos**: Tetris mini y Pong de píxeles con la mascota
+  reaccionando y jugando (atajos T/P, flechas y espacio), logros
+  locales guardados. El píxel rebota por las esquinas del campo de
+  juego; flotante por todo el monitor queda «Sin verificar» en
+  Wayland/Hyprland.
+- **Ideas optimizadas**: modo rendimiento (repaint a 600 ms en reposo
+  frente a 120 ms), paseo por el borde inferior sentándose en las
+  esquinas, varias mascotas a la vez opcional, ropa de temporada,
+  reloj local, pomodoro de 25 min y atajos de teclado. Todo
+  desactivable. Binario release medido: 24 MB con los 110 PNG
+  incrustados; texturas decodificadas una vez y cacheadas.
+- **Clima y hora local vivos**: ubicación escrita por ti (nunca
+  rastreada), fuente gratuita Open-Meteo sin clave y desactivable. Si
+  llueve saca paraguas ☂ y caen gotas, sol con gafas 🕶, nieve con
+  bufanda 🧣 y copos, noche con luna 🌙, mañana bosteza, calor con
+  abanico, viento despeinada; además cumpleaños 🎂, cuenta atrás,
+  batería baja 🪫, CPU caliente 💦 y música sonando 🎵 baila.
 - **Servidor MCP propio por stdio** en el mismo binario (`mascota-ia mcp`)
   para que los agentes avisen de su estado, registren tokens y creen
   recordatorios. Agentes conocidos: **Claude**, **agy (Google
@@ -46,7 +82,10 @@ aprovechadas, está en [docs/CATALOGO-MASCOTAS.md](docs/CATALOGO-MASCOTAS.md).
   está disponible.
 - **Contador de uso/tokens local** con fuente y hora. Si ningún agente
   ha registrado cifras, dice **«Sin lectura»**: nunca se inventan datos.
-- **Español (es-ES) completo**, con English y 中文 (zh-CN) seleccionables.
+- **Español (es-ES), English y 中文 (zh-CN) completos** en toda la
+  interfaz (Conexiones, emociones y frases incluidas), con detección
+  del idioma del sistema por defecto y selector guardado. Guías:
+  [README.en.md](README.en.md) · [README.zh-CN.md](README.zh-CN.md).
 - Sin cuentas, sin nube obligatoria, sin pagos ni pedidos de comida.
   Todo se guarda en tu PC: estado en `~/.local/state/mascota-ia/` y
   ajustes en `~/.config/mascota-ia/`.
@@ -58,6 +97,7 @@ cargo build --release
 cp target/release/mascota-ia ~/.local/bin/
 mascota-ia                 # la mascota en el escritorio
 mascota-ia doctor          # comprobación honesta de estado y rutas
+mascota-ia conexiones      # detecta sesiones y MCP sin leer secretos
 mascota-ia avisar agy esperando "¿Sigo con la release?"
 mascota-ia mcp             # servidor MCP (lo arranca el agente)
 ```

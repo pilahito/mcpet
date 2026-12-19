@@ -18,8 +18,9 @@ En `rust/` está **MascotaIA**, una implementación propia en Rust:
 
 - **Linux/TitanOS** (Wayland/Hyprland): ventana mascota siempre visible,
   transparente si el compositor lo permite, sin bordes y arrastrable.
-- **Español (es-ES) completo**, con English y 中文 (zh-CN) seleccionables.
-- **10 mascotas sprite chibi reales** (MascotaIA 0.4.0) con un frame por
+- **Español (es-ES), English y 中文 (zh-CN) completos**, con detección
+  del idioma del sistema y selector guardado.
+- **10 mascotas sprite chibi reales** (MascotaIA 0.5.0) con un frame por
   estado: Sirvienta Azul, Robotita, Gatita, Zorrita, Dragonita,
   Fantasmita, Conejita, Brujita, Pirata y Astronauta, arte propio
   generado para el proyecto, selector con vista previa y tamaño
@@ -32,6 +33,21 @@ En `rust/` está **MascotaIA**, una implementación propia en Rust:
   estado, registren tokens y creen recordatorios. Agentes conocidos:
   **Claude**, **agy (Google Antigravity)**, Codex, Gemini CLI, Cursor,
   OpenCode y cualquier otro cliente MCP.
+- **Emociones y vida**: 10 emociones con símbolos flotantes ♥ ★,
+  frases, parpadeo, respiración, modo cariño al mantener pulsado y
+  sonidos suaves opcionales desactivados por defecto.
+- **Panel Conexiones**: agy/Google, Gemini CLI, Claude, Codex y otros
+  MCP con estado honesto o «Sin lectura», sin pedir contraseñas ni leer
+  tokens. Google en agy usa tu cuota y no da clave API; la clave de
+  Gemini se crea en AI Studio y se guarda solo en tu PC (600).
+- **Actualización desde la app** con confirmación expresa, minijuegos
+  Tetris mini y Pong de píxeles con la mascota, paseo por esquinas,
+  modo rendimiento, pomodoro, reloj, varias mascotas y ropa de
+  temporada, todo desactivable.
+- **Clima y hora local vivos** con ubicación escrita por ti y
+  Open-Meteo sin clave: lluvia con paraguas, sol con gafas, nieve con
+  bufanda, noche con luna, cumpleaños, batería baja, CPU caliente y
+  música sonando.
 - **Recordatorios locales** y **contador de tokens honesto**, con fuente
   y hora, o «Sin lectura» si ningún agente ha registrado cifras.
 - Sin cuentas, sin nube obligatoria, sin pagos ni pedidos de comida.

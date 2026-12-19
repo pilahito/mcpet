@@ -1,4 +1,9 @@
+pub mod actualizacion;
+pub mod clima;
+pub mod conexiones;
+pub mod emociones;
 pub mod i18n;
+pub mod juegos;
 pub mod mascotas;
 pub mod mcp;
 pub mod modelo;

@@ -12,6 +12,11 @@ le avisa con estas herramientas:
 - `mascota_recordatorio` — texto y minutos.
 - `mascota_leer` — estado actual que muestra la mascota.
 
+Para iniciar sesión con Google/Gemini/agy y la verdad sobre la clave
+API, ver [CONEXIONES-GOOGLE.md](CONEXIONES-GOOGLE.md). Resumen: en agy
+entras con tu cuenta Google y usas tu cuota; eso no da una clave API,
+que se crea aparte en Google AI Studio.
+
 Primero compila e instala el binario donde quieras, por ejemplo:
 
 ```bash
@@ -84,6 +89,8 @@ mascota-ia avisar codex terminado "Tests en verde"
 - Estado compartido: `~/.local/state/mascota-ia/estado.json`
   (o `$XDG_STATE_HOME/mascota-ia/`). La ventana lo vigila y se
   actualiza sola cuando un agente avisa.
-- Ajustes (mascota, idioma, panel): `~/.config/mascota-ia/ajustes.json`.
+- Ajustes (mascota, idioma, panel, emociones): `~/.config/mascota-ia/ajustes.json`.
+- Clave API de Gemini opcional: `~/.config/mascota-ia/gemini-api-key.env`
+  (permisos 600, solo en tu PC, nunca en GitHub ni en chats).
 
 Nada sale de tu PC.

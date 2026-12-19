@@ -15,6 +15,22 @@ impl Idioma {
             _ => Self::Es,
         }
     }
+    pub fn desde_locale(locale: &str) -> Self {
+        let l = locale.trim().to_lowercase();
+        if l.starts_with("zh") { Self::Zh }
+        else if l.starts_with("en") { Self::En }
+        else { Self::Es }
+    }
+    pub fn del_sistema() -> Self {
+        for var in ["LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"] {
+            if let Ok(v) = std::env::var(var) {
+                if !v.trim().is_empty() {
+                    return Self::desde_locale(v.split(':').next().unwrap_or("es"));
+                }
+            }
+        }
+        Self::Es
+    }
     pub fn clave(&self) -> &'static str {
         match self {
             Self::Es => "es",
@@ -73,6 +89,81 @@ pub fn t(idioma: Idioma, clave: &str) -> &'static str {
         "tokens_entrada" => ("entrada", "input", "输入"),
         "tokens_salida" => ("salida", "output", "输出"),
         "tokens_total" => ("total", "total", "总计"),
+        "conexiones" => ("Conexiones", "Connections", "连接"),
+        "conexiones_nota" => (
+            "Inicia sesión dentro de cada agente; MascotaIA nunca te pide la contraseña ni lee tus tokens. Solo detecta señales locales.",
+            "Sign in inside each agent; MascotaIA never asks for your password or reads your tokens. It only detects local signs.",
+            "在每个智能体内登录；MascotaIA 从不索要密码或读取令牌，只检测本地信号。",
+        ),
+        "google_nota" => (
+            "Con Google en agy usas la cuota de tu cuenta/plan. Eso no te da una clave API: la clave de Gemini se crea aparte en Google AI Studio.",
+            "Signing in with Google in agy uses your account/plan quota. It does not give you an API key: a Gemini key is created separately in Google AI Studio.",
+            "在 agy 中用 Google 登录使用你的账号/套餐配额。这不会给你 API 密钥：Gemini 密钥需另行在 Google AI Studio 创建。",
+        ),
+        "copiar_inicio" => ("Copiar inicio", "Copy sign-in", "复制登录命令"),
+        "copiar_mcp" => ("Copiar conexión MCP", "Copy MCP setup", "复制 MCP 连接"),
+        "actualizar" => ("Volver a detectar", "Detect again", "重新检测"),
+        "clave_gemini" => ("Clave API de Gemini (opcional)", "Gemini API key (optional)", "Gemini API 密钥（可选）"),
+        "clave_guardada" => (
+            "Clave guardada solo en este PC (permisos 600). No se muestra.",
+            "Key stored only on this PC (mode 600). It is not shown.",
+            "密钥仅保存在此电脑（权限 600），不会显示。",
+        ),
+        "clave_no_guardada" => (
+            "Sin clave guardada en MascotaIA. Sin lectura.",
+            "No key stored in MascotaIA. No reading.",
+            "MascotaIA 中未保存密钥。无数据。",
+        ),
+        "pegar_clave" => ("Pega aquí la clave de AI Studio", "Paste your AI Studio key here", "在此粘贴 AI Studio 密钥"),
+        "guardar_clave" => ("Guardar solo en este PC", "Store only on this PC", "仅保存在此电脑"),
+        "borrar_clave" => ("Borrar clave guardada", "Delete stored key", "删除已保存密钥"),
+        "abrir_ai_studio" => ("Abrir Google AI Studio", "Open Google AI Studio", "打开 Google AI Studio"),
+        "emociones" => ("Emociones y vida", "Emotions and life", "情绪与活力"),
+        "simbolos" => ("Símbolos flotantes", "Floating symbols", "漂浮符号"),
+        "frases" => ("Frases de la mascota", "Pet phrases", "宠物短语"),
+        "sonidos" => ("Sonidos suaves (opcional)", "Soft sounds (optional)", "轻柔声音（可选）"),
+        "vida" => ("Parpadeo y respiración", "Blinking and breathing", "眨眼与呼吸"),
+        "carino_ayuda" => (
+            "Clic: cambia de emoción. Mantén pulsado: modo cariño ♥. Arrastrar: se sorprende.",
+            "Click: change emotion. Hold: affection mode ♥. Drag: she gets surprised.",
+            "点击：更换情绪。长按：亲昵模式 ♥。拖动：她会惊讶。",
+        ),
+        "clave_guardada_en" => ("Guardada en", "Stored at", "已保存在"),
+        "clave_borrada" => ("Clave borrada de este PC.", "Key deleted from this PC.", "密钥已从此电脑删除。"),
+        "actualizacion" => ("Actualización", "Update", "更新"),
+        "comprobar_actualizacion" => ("Comprobar si hay versión nueva", "Check for a new version", "检查新版本"),
+        "sin_actualizacion" => ("Sin lectura todavía. Nunca se actualiza sola.", "No reading yet. It never updates by itself.", "尚无数据。绝不会自动更新。"),
+        "descargar_actualizacion" => ("Descargar y preparar actualización", "Download and prepare update", "下载并准备更新"),
+        "confirmar_actualizacion" => ("Confirmo: descargar ahora", "Confirm: download now", "确认：立即下载"),
+        "juegos" => ("Minijuegos con la mascota", "Mini-games with the pet", "与宠物玩小游戏"),
+        "tetris" => ("Tetris mini", "Mini Tetris", "迷你俄罗斯方块"),
+        "pong" => ("Pong de píxeles", "Pixel Pong", "像素乒乓"),
+        "puntos" => ("Puntos", "Score", "分数"),
+        "reiniciar" => ("Reiniciar", "Restart", "重新开始"),
+        "juegos_ayuda" => ("Tetris: ← → ↓ y espacio. Pong: ↑ ↓. Atajos: T Tetris, P Pong.", "Tetris: ← → ↓ and space. Pong: ↑ ↓. Shortcuts: T Tetris, P Pong.", "俄罗斯方块：← → ↓ 与空格。乒乓：↑ ↓。快捷键：T / P。"),
+        "ideas" => ("Ideas y optimización", "Ideas and optimisation", "想法与优化"),
+        "rendimiento" => ("Modo rendimiento (pocos FPS en reposo)", "Performance mode (low FPS at rest)", "性能模式（休息时低帧率）"),
+        "paseo" => ("Pasea por el borde y se sienta en esquinas", "Walks along the edge and sits in corners", "沿边缘散步并坐在角落"),
+        "varias_mascotas" => ("Varias mascotas a la vez", "Several pets at once", "多只宠物同时出现"),
+        "temporada" => ("Ropa de temporada", "Seasonal outfit", "季节服装"),
+        "pomodoro" => ("Pomodoro con la mascota", "Pomodoro with the pet", "与宠物一起番茄钟"),
+        "iniciar_pomodoro" => ("Iniciar 25 min", "Start 25 min", "开始 25 分钟"),
+        "logros" => ("Logros locales", "Local achievements", "本地成就"),
+        "reloj" => ("Reloj local", "Local clock", "本地时钟"),
+        "clima" => ("Clima y hora local", "Local weather and time", "本地天气与时间"),
+        "clima_ayuda" => ("Ubicación escrita por ti, nunca rastreada. Fuente gratuita Open-Meteo, sin clave.", "Location typed by you, never tracked. Free Open-Meteo source, no key.", "位置由你填写，绝不追踪。免费 Open-Meteo，无需密钥。"),
+        "activar_clima" => ("Reaccionar al clima", "React to weather", "对天气做出反应"),
+        "ciudad" => ("Ciudad (solo etiqueta)", "City (label only)", "城市（仅标签）"),
+        "latitud" => ("Latitud", "Latitude", "纬度"),
+        "longitud" => ("Longitud", "Longitude", "经度"),
+        "actualizar_clima" => ("Consultar clima ahora", "Check weather now", "立即查询天气"),
+        "cumpleanos" => ("Cumpleaños (MM-DD)", "Birthday (MM-DD)", "生日（MM-DD）"),
+        "cuenta_atras" => ("Cuenta atrás (AAAA-MM-DD)", "Countdown (YYYY-MM-DD)", "倒计时（YYYY-MM-DD）"),
+        "clave_aviso" => (
+            "No pegues la clave en chats ni la subas a GitHub.",
+            "Do not paste the key in chats or upload it to GitHub.",
+            "不要把密钥粘贴到聊天中，也不要上传到 GitHub。",
+        ),
         _ => return clave_static(clave),
     };
     match idioma {
@@ -100,5 +191,8 @@ mod pruebas {
         }
         assert_eq!(Idioma::desde_clave("zh-CN"), Idioma::Zh);
         assert_eq!(Idioma::desde_clave("xx"), Idioma::Es);
+        assert_eq!(Idioma::desde_locale("en_US.UTF-8"), Idioma::En);
+        assert_eq!(Idioma::desde_locale("zh_CN.UTF-8"), Idioma::Zh);
+        assert_eq!(Idioma::desde_locale("es_ES.UTF-8"), Idioma::Es);
     }
 }
