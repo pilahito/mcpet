@@ -1,7 +1,19 @@
-# McPet — fork con mejoras en Rust, Linux y español
+# MascotaIA — fork de McPet, proyecto principal en Rust
 
 Fork de [songconmaisaix31-design/mcpet](https://github.com/songconmaisaix31-design/mcpet)
 mantenido en la cuenta de David (**pilahito**).
+
+**La versión Rust es el proyecto principal de este fork**: vive en
+[`rust/`](rust/) como **MascotaIA**, es la que se desarrolla, se
+publica en releases y se instala en Linux/TitanOS, y no usa Python.
+David decidió quitar el Python original del fork para que **Rust sea
+el lenguaje principal** del repositorio: la lista exacta de ficheros
+a borrar está en [`BORRAR-PYTHON.md`](BORRAR-PYTHON.md) y el borrado se
+ejecuta en GitHub tras enseñar las fotos de la 0.11.0. El original
+sigue vivo y atribuido en su repositorio, enlazado arriba. Qué funciones del original ya
+cubre Rust y cuáles no (McDonald's, Luckin, nutrición y saldos de
+cuentas no se portan, a propósito) está documentado con honestidad en
+[`rust/docs/RUST-PRINCIPAL.md`](rust/docs/RUST-PRINCIPAL.md).
 
 McPet original es una mascota de escritorio MCP en Python/PySide6 para
 Windows que vigila sesiones de agentes IA, uso de tokens y recordatorios,
@@ -10,9 +22,8 @@ y por publicarla: este fork parte de ella y la lleva a otro terreno.
 
 ## Qué añade este fork
 
-La rama de mejoras vive en la carpeta nueva **[`rust/`](rust/)**, sin
-borrar ni modificar el Python original, que sigue en la raíz del
-repositorio tal cual vino del proyecto original.
+Todo el proyecto vive en **[`rust/`](rust/)**: MascotaIA es 100% Rust,
+sin Python.
 
 En `rust/` está **MascotaIA**, una implementación propia en Rust:
 
@@ -28,9 +39,9 @@ En `rust/` está **MascotaIA**, una implementación propia en Rust:
   la mascota flotando con su burbuja pequeña; el panel solo aparece con
   clic derecho o botón ▢ y al cerrarlo queda solo ella. Pasea por las
   esquinas y tiene click-through opcional (F8 / `mascota-ia interactuar`).
-- **10 mascotas sprite chibi reales** (MascotaIA 0.9.0) con un frame por
+- **16 mascotas sprite chibi reales** (MascotaIA 0.11.0) con un frame por
   estado: Sirvienta Azul, Robotita, Gatita, Zorrita, Dragonita,
-  Fantasmita, Conejita, Brujita, Pirata y Astronauta, arte propio
+  Fantasmita, Conejita, Brujita, Pirata, Astronauta, Pingüinita, Osita Panda, Ranita, Unicornia, Sirenita y Abejita, arte propio
   generado para el proyecto, selector con vista previa y tamaño
   ajustable; más las 6 mascotas vectoriales de la 0.1.0 como opción.
 - **Poses de cara y expresiones**: 6 primeros planos por mascota
@@ -90,8 +101,8 @@ El repositorio original de McPet **no declara licencia de proyecto**:
 sin una licencia, el código original queda con todos los derechos
 reservados por su autor. Por eso este fork:
 
-- Mantiene el código Python original intacto y atribuido a su autor,
-  sin reclamar derechos sobre él.
+- El código Python original se retira del fork por decisión de David,
+  sin reclamar derechos sobre él; sigue en el repositorio de su autor.
 - **No copia** código ni imágenes del original en la parte nueva:
   MascotaIA (`rust/`) es una implementación propia escrita desde cero,
   con arte propio, y ese código nuevo se publica con licencia **MIT**

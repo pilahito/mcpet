@@ -12,7 +12,7 @@ art was copied from it (it has no project licence).
   white outlines, soft shading, crystal shine, floating shadows, pill
   labels and elastic bounce, matching all 5 themes. Turn them off in
   Settings for normal buttons. es/en/zh-CN.
-- **10 chibi sprite pets** with a frame per state and **6 face
+- **16 chibi sprite pets** with a frame per state and **6 face
   expressions** each, plus 6 vector pets. Size adjustable.
 - **Emotions and life (0.5.0)**: 10 emotions (happy, in love, proud,
   curious, focused, surprised, sleepy, angry, affection, celebrating)

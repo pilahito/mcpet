@@ -1,4 +1,4 @@
-//! Catálogo de mascotas seleccionables. Todo el arte es propio: diez
+//! Catálogo de mascotas seleccionables. Todo el arte es propio: dieciséis
 //! mascotas sprite chibi con frames por estado (assets/sprites) y
 //! primeros planos de cara con expresiones (assets/caras), arte propio
 //! generado para MascotaIA, y seis vectoriales dibujadas en código.
@@ -29,6 +29,12 @@ pub const MASCOTAS: &[Mascota] = &[
     Mascota { clave: "brujita", nombre_es: "Brujita", nombre_en: "Little Witch", nombre_zh: "小魔女", color: (124, 58, 237), acento: (250, 204, 21), sprite: true },
     Mascota { clave: "pirata", nombre_es: "Pirata", nombre_en: "Pirate Girl", nombre_zh: "海盗少女", color: (220, 38, 38), acento: (245, 158, 11), sprite: true },
     Mascota { clave: "astronauta", nombre_es: "Astronauta", nombre_en: "Astronaut Girl", nombre_zh: "宇航员少女", color: (45, 212, 191), acento: (251, 146, 60), sprite: true },
+    Mascota { clave: "pinguinita", nombre_es: "Pingüinita", nombre_en: "Penguin Girl", nombre_zh: "企鹅少女", color: (56, 150, 220), acento: (251, 146, 60), sprite: true },
+    Mascota { clave: "osita-panda", nombre_es: "Osita Panda", nombre_en: "Panda Girl", nombre_zh: "熊猫少女", color: (40, 40, 50), acento: (249, 168, 212), sprite: true },
+    Mascota { clave: "ranita", nombre_es: "Ranita", nombre_en: "Frog Girl", nombre_zh: "青蛙少女", color: (74, 190, 90), acento: (249, 168, 212), sprite: true },
+    Mascota { clave: "unicornia", nombre_es: "Unicornia", nombre_en: "Unicorn Girl", nombre_zh: "独角兽少女", color: (244, 160, 210), acento: (167, 139, 250), sprite: true },
+    Mascota { clave: "sirenita", nombre_es: "Sirenita", nombre_en: "Mermaid Girl", nombre_zh: "美人鱼少女", color: (45, 200, 190), acento: (251, 191, 36), sprite: true },
+    Mascota { clave: "abejita", nombre_es: "Abejita", nombre_en: "Bee Girl", nombre_zh: "蜜蜂少女", color: (250, 200, 40), acento: (40, 35, 30), sprite: true },
     Mascota { clave: "robotito-vector", nombre_es: "Robotito (vector)", nombre_en: "Little Robot", nombre_zh: "小机器人", color: (226, 232, 240), acento: (45, 212, 191), sprite: false },
     Mascota { clave: "gato-pixel", nombre_es: "Gato Píxel", nombre_en: "Pixel Cat", nombre_zh: "像素猫", color: (251, 191, 36), acento: (249, 115, 22), sprite: false },
     Mascota { clave: "zorro-neon", nombre_es: "Zorro Neón", nombre_en: "Neon Fox", nombre_zh: "霓虹狐", color: (249, 115, 22), acento: (168, 85, 247), sprite: false },
@@ -147,6 +153,36 @@ pub fn sprite_png(clave: &str, estado: crate::modelo::EstadoAgente) -> Option<&'
         ("astronauta", Esperando) => include_bytes!("../assets/sprites/astronauta-esperando.png"),
         ("astronauta", Error) => include_bytes!("../assets/sprites/astronauta-error.png"),
         ("astronauta", Terminado) => include_bytes!("../assets/sprites/astronauta-terminado.png"),
+        ("pinguinita", Reposo) => include_bytes!("../assets/sprites/pinguinita-reposo.png"),
+        ("pinguinita", Trabajando) => include_bytes!("../assets/sprites/pinguinita-trabajando.png"),
+        ("pinguinita", Esperando) => include_bytes!("../assets/sprites/pinguinita-esperando.png"),
+        ("pinguinita", Error) => include_bytes!("../assets/sprites/pinguinita-error.png"),
+        ("pinguinita", Terminado) => include_bytes!("../assets/sprites/pinguinita-terminado.png"),
+        ("osita-panda", Reposo) => include_bytes!("../assets/sprites/osita-panda-reposo.png"),
+        ("osita-panda", Trabajando) => include_bytes!("../assets/sprites/osita-panda-trabajando.png"),
+        ("osita-panda", Esperando) => include_bytes!("../assets/sprites/osita-panda-esperando.png"),
+        ("osita-panda", Error) => include_bytes!("../assets/sprites/osita-panda-error.png"),
+        ("osita-panda", Terminado) => include_bytes!("../assets/sprites/osita-panda-terminado.png"),
+        ("ranita", Reposo) => include_bytes!("../assets/sprites/ranita-reposo.png"),
+        ("ranita", Trabajando) => include_bytes!("../assets/sprites/ranita-trabajando.png"),
+        ("ranita", Esperando) => include_bytes!("../assets/sprites/ranita-esperando.png"),
+        ("ranita", Error) => include_bytes!("../assets/sprites/ranita-error.png"),
+        ("ranita", Terminado) => include_bytes!("../assets/sprites/ranita-terminado.png"),
+        ("unicornia", Reposo) => include_bytes!("../assets/sprites/unicornia-reposo.png"),
+        ("unicornia", Trabajando) => include_bytes!("../assets/sprites/unicornia-trabajando.png"),
+        ("unicornia", Esperando) => include_bytes!("../assets/sprites/unicornia-esperando.png"),
+        ("unicornia", Error) => include_bytes!("../assets/sprites/unicornia-error.png"),
+        ("unicornia", Terminado) => include_bytes!("../assets/sprites/unicornia-terminado.png"),
+        ("sirenita", Reposo) => include_bytes!("../assets/sprites/sirenita-reposo.png"),
+        ("sirenita", Trabajando) => include_bytes!("../assets/sprites/sirenita-trabajando.png"),
+        ("sirenita", Esperando) => include_bytes!("../assets/sprites/sirenita-esperando.png"),
+        ("sirenita", Error) => include_bytes!("../assets/sprites/sirenita-error.png"),
+        ("sirenita", Terminado) => include_bytes!("../assets/sprites/sirenita-terminado.png"),
+        ("abejita", Reposo) => include_bytes!("../assets/sprites/abejita-reposo.png"),
+        ("abejita", Trabajando) => include_bytes!("../assets/sprites/abejita-trabajando.png"),
+        ("abejita", Esperando) => include_bytes!("../assets/sprites/abejita-esperando.png"),
+        ("abejita", Error) => include_bytes!("../assets/sprites/abejita-error.png"),
+        ("abejita", Terminado) => include_bytes!("../assets/sprites/abejita-terminado.png"),
         _ => return None,
     };
     Some(bytes)
@@ -218,6 +254,42 @@ pub fn cara_png(clave: &str, expresion: Expresion) -> Option<&'static [u8]> {
         ("astronauta", Dormida) => include_bytes!("../assets/caras/astronauta-dormida.png"),
         ("astronauta", Enfadada) => include_bytes!("../assets/caras/astronauta-enfadada.png"),
         ("astronauta", Concentrada) => include_bytes!("../assets/caras/astronauta-concentrada.png"),
+        ("pinguinita", Feliz) => include_bytes!("../assets/caras/pinguinita-feliz.png"),
+        ("pinguinita", Guino) => include_bytes!("../assets/caras/pinguinita-guino.png"),
+        ("pinguinita", Sorprendida) => include_bytes!("../assets/caras/pinguinita-sorprendida.png"),
+        ("pinguinita", Dormida) => include_bytes!("../assets/caras/pinguinita-dormida.png"),
+        ("pinguinita", Enfadada) => include_bytes!("../assets/caras/pinguinita-enfadada.png"),
+        ("pinguinita", Concentrada) => include_bytes!("../assets/caras/pinguinita-concentrada.png"),
+        ("osita-panda", Feliz) => include_bytes!("../assets/caras/osita-panda-feliz.png"),
+        ("osita-panda", Guino) => include_bytes!("../assets/caras/osita-panda-guino.png"),
+        ("osita-panda", Sorprendida) => include_bytes!("../assets/caras/osita-panda-sorprendida.png"),
+        ("osita-panda", Dormida) => include_bytes!("../assets/caras/osita-panda-dormida.png"),
+        ("osita-panda", Enfadada) => include_bytes!("../assets/caras/osita-panda-enfadada.png"),
+        ("osita-panda", Concentrada) => include_bytes!("../assets/caras/osita-panda-concentrada.png"),
+        ("ranita", Feliz) => include_bytes!("../assets/caras/ranita-feliz.png"),
+        ("ranita", Guino) => include_bytes!("../assets/caras/ranita-guino.png"),
+        ("ranita", Sorprendida) => include_bytes!("../assets/caras/ranita-sorprendida.png"),
+        ("ranita", Dormida) => include_bytes!("../assets/caras/ranita-dormida.png"),
+        ("ranita", Enfadada) => include_bytes!("../assets/caras/ranita-enfadada.png"),
+        ("ranita", Concentrada) => include_bytes!("../assets/caras/ranita-concentrada.png"),
+        ("unicornia", Feliz) => include_bytes!("../assets/caras/unicornia-feliz.png"),
+        ("unicornia", Guino) => include_bytes!("../assets/caras/unicornia-guino.png"),
+        ("unicornia", Sorprendida) => include_bytes!("../assets/caras/unicornia-sorprendida.png"),
+        ("unicornia", Dormida) => include_bytes!("../assets/caras/unicornia-dormida.png"),
+        ("unicornia", Enfadada) => include_bytes!("../assets/caras/unicornia-enfadada.png"),
+        ("unicornia", Concentrada) => include_bytes!("../assets/caras/unicornia-concentrada.png"),
+        ("sirenita", Feliz) => include_bytes!("../assets/caras/sirenita-feliz.png"),
+        ("sirenita", Guino) => include_bytes!("../assets/caras/sirenita-guino.png"),
+        ("sirenita", Sorprendida) => include_bytes!("../assets/caras/sirenita-sorprendida.png"),
+        ("sirenita", Dormida) => include_bytes!("../assets/caras/sirenita-dormida.png"),
+        ("sirenita", Enfadada) => include_bytes!("../assets/caras/sirenita-enfadada.png"),
+        ("sirenita", Concentrada) => include_bytes!("../assets/caras/sirenita-concentrada.png"),
+        ("abejita", Feliz) => include_bytes!("../assets/caras/abejita-feliz.png"),
+        ("abejita", Guino) => include_bytes!("../assets/caras/abejita-guino.png"),
+        ("abejita", Sorprendida) => include_bytes!("../assets/caras/abejita-sorprendida.png"),
+        ("abejita", Dormida) => include_bytes!("../assets/caras/abejita-dormida.png"),
+        ("abejita", Enfadada) => include_bytes!("../assets/caras/abejita-enfadada.png"),
+        ("abejita", Concentrada) => include_bytes!("../assets/caras/abejita-concentrada.png"),
         _ => return None,
     };
     Some(bytes)
@@ -434,7 +506,7 @@ mod pruebas {
     fn sprites_chibi_con_cinco_estados() {
         use crate::modelo::EstadoAgente::*;
         let sprites: Vec<_> = MASCOTAS.iter().filter(|m| m.sprite).collect();
-        assert_eq!(sprites.len(), 10);
+        assert_eq!(sprites.len(), 16);
         for m in sprites {
             for estado in [Reposo, Trabajando, Esperando, Error, Terminado] {
                 let png = sprite_png(m.clave, estado).expect("frame sprite");
@@ -449,7 +521,7 @@ mod pruebas {
     fn caras_con_seis_expresiones() {
         use crate::modelo::EstadoAgente::*;
         let sprites: Vec<_> = MASCOTAS.iter().filter(|m| m.sprite).collect();
-        assert_eq!(sprites.len(), 10);
+        assert_eq!(sprites.len(), 16);
         assert_eq!(EXPRESIONES.len(), 6);
         for m in sprites {
             for expresion in EXPRESIONES {

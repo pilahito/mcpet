@@ -1,6 +1,6 @@
 # Instalar MascotaIA / Install MascotaIA / 安装 MascotaIA
 
-Versión / Version / 版本：**0.10.0** · https://github.com/pilahito/mcpet
+Versión / Version / 版本：**0.11.0** · https://github.com/pilahito/mcpet
 
 > **Nota honesta:** MascotaIA todavía **no está en los repositorios
 > oficiales** de Arch/CachyOS, Debian ni Ubuntu, ni en AUR. Entrar ahí
@@ -59,7 +59,7 @@ publicarlo hay que poner el `sha256sums` real (`makepkg -g`).
 ## Debian / Ubuntu (apt)
 
 ```bash
-sudo apt install ./mascota-ia_0.10.0_amd64.deb
+sudo apt install ./mascota-ia_0.11.0_amd64.deb
 ```
 
 Descarga el `.deb` de la release

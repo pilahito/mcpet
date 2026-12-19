@@ -373,7 +373,7 @@ mod gui {
             return ui.button(simbolo);
         }
         let estilo = chibi::estilo_para(clave);
-        let (rect, resp) = ui.allocate_exact_size(egui::vec2(46.0, 46.0), egui::Sense::click());
+        let (rect, resp) = ui.allocate_exact_size(egui::vec2(52.0, 52.0), egui::Sense::click());
         let encima = resp.hovered();
         let pulsado = resp.is_pointer_button_down_on();
         if encima {
@@ -1478,9 +1478,9 @@ mod gui {
                                         let elegida = self.ajustes.mascota == m.clave;
                                         let marco = egui::Frame::none()
                                             .fill(if elegida { tarjeta } else { Color32::TRANSPARENT })
-                                            .rounding(Rounding::same(10.0))
+                                            .rounding(Rounding::same(16.0))
                                             .stroke(Stroke::new(
-                                                if elegida { 1.5_f32 } else { 0.5_f32 },
+                                                if elegida { 2.0_f32 } else { 0.5_f32 },
                                                 if elegida {
                                                     color_estado(self.estado.estado)
                                                 } else {
@@ -1501,7 +1501,7 @@ mod gui {
                                                             ) {
                                                                 ui.image(egui::load::SizedTexture::new(
                                                                     cara.id(),
-                                                                    egui::vec2(46.0, 46.0),
+                                                                    egui::vec2(52.0, 52.0),
                                                                 ));
                                                             }
                                                             if let Some(textura) = self.textura_sprite(
@@ -1511,7 +1511,7 @@ mod gui {
                                                             ) {
                                                                 ui.image(egui::load::SizedTexture::new(
                                                                     textura.id(),
-                                                                    egui::vec2(46.0, 46.0),
+                                                                    egui::vec2(52.0, 52.0),
                                                                 ));
                                                             }
                                                         });

@@ -4,7 +4,7 @@
 # Nunca usa sudo sin preguntarte antes y enseñarte el comando exacto.
 set -u
 
-VERSION="0.10.0"
+VERSION="0.11.0"
 REPO="https://github.com/pilahito/mcpet"
 DIR="$(cd "$(dirname "$0")" && pwd)"
 

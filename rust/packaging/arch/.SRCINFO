@@ -1,6 +1,6 @@
 pkgbase = mascota-ia
 	pkgdesc = Mascota de escritorio en Rust que muestra el estado de agentes IA (Claude, agy) por MCP
-	pkgver = 0.10.0
+	pkgver = 0.11.0
 	pkgrel = 1
 	url = https://github.com/pilahito/mcpet
 	arch = x86_64
@@ -22,7 +22,7 @@ pkgbase = mascota-ia
 	optdepends = yad: menú de bandeja del sistema
 	optdepends = playerctl: detectar música sonando
 	optdepends = unzip: aplicar actualizaciones desde la app
-	source = mascota-ia-0.10.0.tar.gz::https://github.com/pilahito/mcpet/archive/refs/tags/v0.10.0-mascotaia.tar.gz
+	source = mascota-ia-0.11.0.tar.gz::https://github.com/pilahito/mcpet/archive/refs/tags/v0.11.0-mascotaia.tar.gz
 	sha256sums = SKIP
 
 pkgname = mascota-ia

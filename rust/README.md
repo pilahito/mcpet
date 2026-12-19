@@ -45,11 +45,11 @@ aprovechadas, está en [docs/CATALOGO-MASCOTAS.md](docs/CATALOGO-MASCOTAS.md).
   o desde el clic derecho y la mascota deja de estorbar a los clics;
   para volver a tocarla, atajo de Hyprland con
   `mascota-ia interactuar` (abajo). Clic para cambiar su expresión.
-- **10 mascotas sprite chibi reales** con un frame por estado
+- **16 mascotas sprite chibi reales** con un frame por estado
   (reposo, trabajando, esperando, error y terminado): **Sirvienta
   Azul** con bandeja, **Robotita**, **Gatita**, **Zorrita**,
   **Dragonita**, **Fantasmita**, **Conejita**, **Brujita**, **Pirata**
-  y **Astronauta**, arte propio generado para MascotaIA en
+  **Astronauta**, **Pingüinita**, **Osita Panda**, **Ranita**, **Unicornia**, **Sirenita** y **Abejita**, arte propio generado para MascotaIA en
   `assets/sprites/`, con animación
   por estado (rebota trabajando, se balancea esperando, tiembla en
   error, respira en reposo y salta al terminar), selector con vista

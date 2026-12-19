@@ -23,7 +23,7 @@ fondo transparente. No proceden de McPet ni de personajes con derechos.
 ## Arte sprite chibi
 
 Las mascotas Sirvienta Azul, Robotita, Gatita, Zorrita, Dragonita,
-Fantasmita, Conejita, Brujita, Pirata y Astronauta
+Fantasmita, Conejita, Brujita, Pirata, Astronauta, Pingüinita, Osita Panda, Ranita, Unicornia, Sirenita y Abejita
 (`assets/sprites/`, 5 frames por mascota: reposo, trabajando,
 esperando, error, terminado; y `assets/caras/`, 6 primeros planos de
 cara por mascota: feliz, guiño, sorprendida, dormida, enfadada y
